@@ -4,7 +4,7 @@
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
  "generated": "2026-11-24",
- "parameters": "t3_params_gen.h ab3feff67f57",
+ "parameters": "t3_params_gen.h 7cb03b083282",
  "pages": [
   "Text",
   "In",
@@ -6832,6 +6832,14 @@
    "section": "",
    "kind": "string",
    "role": "public",
+   "default": ""
+  },
+  "ViewerTracks": {
+   "label": "Viewer Tracks",
+   "page": "Text",
+   "section": "",
+   "kind": "string",
+   "role": "internal",
    "default": ""
   }
  },
