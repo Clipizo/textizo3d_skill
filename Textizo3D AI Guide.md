@@ -108,7 +108,7 @@ The order of the inputs does not matter.
 - `Tracking` (default 1): multiplies the space each letter takes. 0.85 to 0.95 tightens heavy fonts.
 - `LineSpacing` (default 1): lines are 0.826 × Size × Line Spacing apart.
 - `Alignment`: 0 left, 1 centre (default), 2 right. The block is centred on the middle of the frame.
-- `FitToFrame` (default 1): shrinks the whole text, never enlarges it, so it stays inside the frame with a small margin as the camera sees it at the clip's start, middle and end. Long words or a large `Size` stay whole on screen. Write 0 only when the text should be bigger than the frame or leave it on purpose.
+- `FitToFrame` (default 1): shrinks the whole text, never enlarges it, so it stays inside the frame with a small margin as the camera sees it at the clip's start, middle and end. It sizes the text for the framing the node is made with (`Size`, `PositionZ`, `T3CamDistance`, `T3CamFov`; a look picked from the Look menu: the look's), so long words stay whole on screen; a larger `Size`, the text or the camera brought closer or a narrower field of view set later zooms past the frame. Write 0 when the text should be bigger than the frame or leave it on purpose, and in a node you write with keyed zooms (a trailer's pull-back from inside the letters: `T3CamDistance` keyed from about 0.3 up), or the zoom is shrunk back.
 - `PositionX`, `PositionY`, `PositionZ`: move the whole text, in units (Y up, Z toward the camera).
 - `RotationX`, `RotationY`, `RotationZ`: turn the whole text, in degrees (X tips it back, Y turns it, Z rolls it).
 
@@ -167,7 +167,7 @@ A row's inputs (add the ending to its ID start, for example `T3InBlur` + `On` = 
 | Ending | Meaning |
 |---|---|
 | `On` | 1 turns the row on. A row that is off does nothing, whatever its other values. |
-| `Pieces` | what moves: 0 letters, 1 words, 2 lines |
+| `Pieces` | what moves: 0 letters, 1 words, 2 lines (a word or a line scales and turns as one piece about its middle: Size, Rotation, Explosion's spin, the Overlap rows) |
 | `Order` | 0 left to right, 1 right to left, 2 centre out, 3 edges in, 4 random one by one, 5 random |
 | `Start`, `End` | the row's first and last frame, counted from the clip's first frame (frame 0) |
 | `Stagger` | how the pieces follow each other, in percent (section 5) |
@@ -906,7 +906,7 @@ Every input a node can set, with its default. Dropdowns list their numbers. Inpu
 
 | ID | Control | Kind | Default | Range or choices |
 |---|---|---|---|---|
-| `T3CamDistance` | Camera: Distance | number | 4.8 | slider 1 to 20; at least 0.1 |
+| `T3CamDistance` | Camera: Distance | number | 4.8 | slider 0.1 to 20; at least 0.1 |
 | `T3CamFov` | Camera: Field of View | number | 30 | slider 5 to 100; allowed 1 to 170 |
 | `T3CamOrbit` | Camera: Orbit | number | -18 | slider -180 to 180 |
 | `T3CamTilt` | Camera: Tilt | number | 10 | -89 to 89 |

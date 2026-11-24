@@ -3,8 +3,8 @@
  "version": "1.2",
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
- "generated": "2026-11-24",
- "parameters": "t3_params_gen.h 7cb03b083282",
+ "generated": "2026-11-25",
+ "parameters": "t3_params_gen.h b72ba938b100",
  "pages": [
   "Text",
   "In",
@@ -147,7 +147,7 @@
    "kind": "checkbox",
    "role": "public",
    "default": 1,
-   "hint": "Shrinks a text too wide or tall for the frame so it stays inside, with a margin (a short text keeps its size)."
+   "hint": "Shrinks a text too wide or tall for the frame so it stays inside, with a margin (a short text keeps its size). Zooming in past the look's own framing (a bigger Size, the text or camera closer, a narrower Field of View) still goes past the frame."
   },
   "MyLookName": {
    "label": "Look Name",
@@ -4906,7 +4906,7 @@
    "default": 4.8,
    "min": 0.1,
    "slider": [
-    1.0,
+    0.1,
     20.0
    ]
   },
@@ -6836,6 +6836,14 @@
   },
   "ViewerTracks": {
    "label": "Viewer Tracks",
+   "page": "Text",
+   "section": "",
+   "kind": "string",
+   "role": "internal",
+   "default": ""
+  },
+  "FitFraming": {
+   "label": "Fit Framing",
    "page": "Text",
    "section": "",
    "kind": "string",
