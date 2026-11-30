@@ -3,8 +3,8 @@
  "version": "1.2",
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
- "generated": "2026-11-25",
- "parameters": "t3_params_gen.h b72ba938b100",
+ "generated": "2026-11-30",
+ "parameters": "t3_params_gen.h 2780e473a713",
  "pages": [
   "Text",
   "In",
@@ -87,6 +87,22 @@
    "kind": "string",
    "role": "public",
    "default": "Regular"
+  },
+  "TextCase": {
+   "label": "Case",
+   "page": "Text",
+   "section": "",
+   "kind": "choice",
+   "role": "public",
+   "default": 0,
+   "options": [
+    "As Typed",
+    "All Caps",
+    "Lowercase",
+    "Small Caps",
+    "All Small Caps"
+   ],
+   "hint": "Draws the text in capitals or lowercase, as typed underneath. Small Caps: its lowercase letters as small capitals; All Small Caps: every letter."
   },
   "Size": {
    "label": "Size",
@@ -5754,6 +5770,221 @@
    "label": "Float Seed",
    "page": "Effects",
    "section": "Float Details",
+   "kind": "integer",
+   "role": "public",
+   "default": 0,
+   "min": 0,
+   "slider": [
+    0.0,
+    100.0
+   ],
+   "hint": "Another random pattern for the same settings."
+  },
+  "T3ShakeOn": {
+   "label": "Shake",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "checkbox",
+   "role": "public",
+   "default": 0,
+   "hint": "The text (or each letter, word or line) jolts about, all through the clip. Keyframe Shake Amount for a shake that dies down."
+  },
+  "T3ShakePieces": {
+   "label": "Shake By",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "choice",
+   "role": "public",
+   "default": 3,
+   "options": [
+    "Letters",
+    "Words",
+    "Lines",
+    "Whole Text"
+   ],
+   "hint": "What shakes as one piece: each letter, each word, each line, or the whole text."
+  },
+  "T3ShakeAmount": {
+   "label": "Shake Amount",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "number",
+   "role": "public",
+   "default": 6.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    30.0
+   ],
+   "hint": "How far it jolts, in % of a letter's height (0: it only twists)."
+  },
+  "T3ShakeRotation": {
+   "label": "Shake Rotation",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "number",
+   "role": "public",
+   "default": 3.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    30.0
+   ],
+   "hint": "How far it twists, in degrees (0: it only moves)."
+  },
+  "T3ShakeSpeed": {
+   "label": "Shake Speed",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "number",
+   "role": "public",
+   "default": 12.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    30.0
+   ],
+   "hint": "Jolts a second."
+  },
+  "T3ShakeSmooth": {
+   "label": "Smoothness",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "number",
+   "role": "public",
+   "default": 0.5,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    1.0
+   ],
+   "hint": "0: it jumps to each new place; 1: it glides from one to the next."
+  },
+  "T3ShakeSeed": {
+   "label": "Shake Seed",
+   "page": "Effects",
+   "section": "Shake",
+   "kind": "integer",
+   "role": "public",
+   "default": 0,
+   "min": 0,
+   "slider": [
+    0.0,
+    100.0
+   ],
+   "hint": "Another random pattern for the same settings."
+  },
+  "T3DripOn": {
+   "label": "Drip",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "checkbox",
+   "role": "public",
+   "default": 0,
+   "hint": "The letters melt: they sag and run down into drips, their faces, sides and bevels stretching with them, and drops fall from the drips."
+  },
+  "T3DripAmount": {
+   "label": "Drips",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 1.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    3.0
+   ],
+   "hint": "How many drips: about one a letter at 1, more on wide letters (0: none)."
+  },
+  "T3DripLength": {
+   "label": "Drip Length",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 80.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    200.0
+   ],
+   "hint": "How far the drips run, in % of a letter's height."
+  },
+  "T3DripWidth": {
+   "label": "Drip Width",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 1.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    2.0
+   ],
+   "hint": "How thick the drips are against the letters' strokes."
+  },
+  "T3DripVariation": {
+   "label": "Length Variation",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 0.6,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    1.0
+   ],
+   "hint": "How different the drips' lengths are (0: all alike)."
+  },
+  "T3DripSpeed": {
+   "label": "Drip Speed",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 1.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    3.0
+   ],
+   "hint": "How fast they run: at 1 each takes about two seconds (0: they stand at their full length)."
+  },
+  "T3DripStart": {
+   "label": "Drip Start (seconds)",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 0.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    10.0
+   ],
+   "hint": "When the drips start to run, from the clip's start."
+  },
+  "T3DripDrops": {
+   "label": "Drops",
+   "page": "Effects",
+   "section": "Drip",
+   "kind": "number",
+   "role": "public",
+   "default": 1.0,
+   "min": 0.0,
+   "slider": [
+    0.0,
+    3.0
+   ],
+   "hint": "How often a drop falls from each drip's end (0: none)."
+  },
+  "T3DripSeed": {
+   "label": "Drip Seed",
+   "page": "Effects",
+   "section": "Drip",
    "kind": "integer",
    "role": "public",
    "default": 0,

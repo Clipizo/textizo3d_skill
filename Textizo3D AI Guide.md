@@ -435,6 +435,7 @@ Every input a node can set, with its default. Dropdowns list their numbers. Inpu
 | `Text` | Text | text | "TEXTIZO" | text |
 | `Font` | Font Name | string | "Arial Black" | text |
 | `Style` | Style Name | string | "Regular" | text |
+| `TextCase` | Case | choice | 0 | 0 As Typed, 1 All Caps, 2 Lowercase, 3 Small Caps, 4 All Small Caps |
 | `Size` | Size | number | 1 | slider 0 to 5; at least 0 |
 | `Tracking` | Tracking | number | 1 | slider 0 to 3; at least 0 |
 | `LineSpacing` | Line Spacing | number | 1 | slider 0 to 3; at least 0 |
@@ -782,6 +783,22 @@ Every input a node can set, with its default. Dropdowns list their numbers. Inpu
 | `T3FloatRipple` | Float Details: Ripple | number | 0.35 | slider 0 to 1; at least 0 |
 | `T3FloatEaseIn` | Float Details: Ease In (seconds) | number | 0 | slider 0 to 5; at least 0 |
 | `T3FloatSeed` | Float Details: Float Seed | integer | 0 | slider 0 to 100; at least 0 |
+| `T3ShakeOn` | Shake | checkbox | 0 | 0 or 1 |
+| `T3ShakePieces` | Shake: Shake By | choice | 3 | 0 Letters, 1 Words, 2 Lines, 3 Whole Text |
+| `T3ShakeAmount` | Shake: Shake Amount | number | 6 | slider 0 to 30; at least 0 |
+| `T3ShakeRotation` | Shake: Shake Rotation | number | 3 | slider 0 to 30; at least 0 |
+| `T3ShakeSpeed` | Shake: Shake Speed | number | 12 | slider 0 to 30; at least 0 |
+| `T3ShakeSmooth` | Shake: Smoothness | number | 0.5 | slider 0 to 1; at least 0 |
+| `T3ShakeSeed` | Shake: Shake Seed | integer | 0 | slider 0 to 100; at least 0 |
+| `T3DripOn` | Drip | checkbox | 0 | 0 or 1 |
+| `T3DripAmount` | Drip: Drips | number | 1 | slider 0 to 3; at least 0 |
+| `T3DripLength` | Drip: Drip Length | number | 80 | slider 0 to 200; at least 0 |
+| `T3DripWidth` | Drip: Drip Width | number | 1 | slider 0 to 2; at least 0 |
+| `T3DripVariation` | Drip: Length Variation | number | 0.6 | slider 0 to 1; at least 0 |
+| `T3DripSpeed` | Drip: Drip Speed | number | 1 | slider 0 to 3; at least 0 |
+| `T3DripStart` | Drip: Drip Start (seconds) | number | 0 | slider 0 to 10; at least 0 |
+| `T3DripDrops` | Drip: Drops | number | 1 | slider 0 to 3; at least 0 |
+| `T3DripSeed` | Drip: Drip Seed | integer | 0 | slider 0 to 100; at least 0 |
 | `T3GlowFxOn` | Glow | checkbox | 0 | 0 or 1 |
 | `T3GlowFxAmount` | Glow: Glow Amount | number | 1 | slider 0 to 3; at least 0 |
 | `T3GlowFxSize` | Glow: Glow Size | number | 1 | slider 0 to 4; at least 0 |
