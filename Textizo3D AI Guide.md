@@ -104,7 +104,7 @@ The order of the inputs does not matter.
 
 - `Text`: the words. Use `\n` for a new line. Keep it short: titles of one to four words look best in 3D.
 - `Font`, `Style`: the font's family and style names exactly as installed, for example `"Anton"` and `"Regular"`, `"Montserrat"` and `"Black"`. Textizo3D carries the fonts listed below, so they work on every computer; so do the fonts every Windows and Mac computer has (Arial, Arial Black, Impact, Georgia, Times New Roman, Verdana, Trebuchet MS, Courier New, Tahoma). Any other font must be installed where the video renders. A style the family lacks draws in its nearest weight; a missing family draws in Arial Black, then Arial.
-- `Size` (default 1): the letters' height. One unit is the font's full height (ascent plus descent); capitals are about half a unit tall.
+- `Size` (default 1): the letters' height. One unit is the font's full height (ascent plus descent); capitals are about half a unit tall. Size scales the whole text, its extrusion and bevels too, from the Size they are set at (the hidden `DepthSize`: a look's own Size, else the node's Size when it first opens), so a zoom keeps the letters' proportions. In a node you write with `Size` keyed (a zoom), also write `DepthSize` as the Size its `ExtrusionDepth` and bevels are meant at (for example `"1"`): without it, a node whose Size is keyed keeps its depth fixed through the zoom, as clips made before this version do.
 - `Tracking` (default 1): multiplies the space each letter takes. 0.85 to 0.95 tightens heavy fonts.
 - `LineSpacing` (default 1): lines are 0.826 × Size × Line Spacing apart.
 - `Alignment`: 0 left, 1 centre (default), 2 right. The block is centred on the middle of the frame.

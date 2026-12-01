@@ -3,8 +3,8 @@
  "version": "1.2",
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
- "generated": "2026-11-30",
- "parameters": "t3_params_gen.h 2780e473a713",
+ "generated": "2026-12-01",
+ "parameters": "t3_params_gen.h 968113484741",
  "pages": [
   "Text",
   "In",
@@ -7075,6 +7075,14 @@
   },
   "FitFraming": {
    "label": "Fit Framing",
+   "page": "Text",
+   "section": "",
+   "kind": "string",
+   "role": "internal",
+   "default": ""
+  },
+  "DepthSize": {
+   "label": "Depth Size",
    "page": "Text",
    "section": "",
    "kind": "string",
