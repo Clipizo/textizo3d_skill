@@ -33,6 +33,7 @@ MY_PRESETS = os.path.join(KIT, "my-presets")
 TOOL_TYPE = "ofx.com.clipizo.textizo3dfx"
 NODE_NAME = "Textizo3D1"
 PREFIX = "Textizo3D"
+WORDS_SPLINE = NODE_NAME + "Words"  # the node with Words Shown's keys (Sync to Speech, a spec's words_at)
 COLOR_PARTS = ("Red", "Green", "Blue")
 
 # The In and Out rows: the spec's name, the inputs' middle part (T3In<key>..., T3Out<key>...).
@@ -483,9 +484,13 @@ def write_setting(values, ref, compact=False, with_layout=None):
     """Settings text for one Textizo3D node. Full: every input the kit knows (so Settings > Load onto a node
     gives exactly this); compact: only what differs from the defaults (for a pasted new node)."""
     base = defaults(ref)
-    lines = []
+    lines, words = [], []
     for key, entry in public_inputs(ref):
         value = values.get(key, base.get(key))
+        if key == "T3InSyncWords" and isinstance(value, list):   # [(frame, number)]: keys, in a node of their own
+            lines.append('\t\t\t\t%s = Input { SourceOp = "%s", Source = "Value", },' % (key, WORDS_SPLINE))
+            words = value
+            continue
         always = key in ("Text", "Font", "Style")
         if compact and not always and same_value(value, base.get(key)):
             continue
@@ -505,7 +510,12 @@ def write_setting(values, ref, compact=False, with_layout=None):
     text += ["\t\t\t},", "\t\t\tViewInfo = OperatorInfo { Pos = { 0, 0 } },"]
     if layout:
         text.append("\t\t\t" + layout + ",")
-    text += ["\t\t},", "\t},", '\tActiveTool = "%s"' % NODE_NAME, "}", ""]
+    text.append("\t\t},")
+    if words:
+        text += ["\t\t%s = BezierSpline {" % WORDS_SPLINE, "\t\t\tKeyFrames = {"]
+        text += ["\t\t\t\t[%d] = { %d, Flags = { Linear = true, }, }," % key for key in words]
+        text += ["\t\t\t},", "\t\t},"]
+    text += ["\t},", '\tActiveTool = "%s"' % NODE_NAME, "}", ""]
     return "\n".join(text)
 
 
@@ -795,7 +805,7 @@ def keys_from_json(items, base, values, where="keys"):
 
 
 SPEC_KEYS = {"name", "look", "text", "font", "style", "inputs", "in", "out", "frames", "notes", "aspect", "keys",
-             "keys_base"}
+             "keys_base", "words_at"}
 
 
 def spec_values(spec, ref, notes):
@@ -849,11 +859,25 @@ def spec_values(spec, ref, notes):
         values["ViewerKeys"] = keys_from_json(spec["keys"], spec.get("keys_base"), values)
     elif "keys_base" in spec:
         raise ValueError("keys_base without keys")
+    if "words_at" in spec:
+        at, words = spec["words_at"], text_pieces(str(values.get("Text") or ""))[1]
+        if not isinstance(at, list) or not at or not all(is_number(f) and float(f).is_integer() and f >= 0 for f in at) or any(
+                b <= a for a, b in zip(at, at[1:])):
+            raise ValueError("words_at: the frame each word is said on, whole frames from the clip's start, each later than "
+                             "the one before")
+        if len(at) != words:
+            raise ValueError("words_at has %d frames, the text has %d words" % (len(at), words))
+        values["T3InSync"] = 1
+        values["T3InSyncWords"] = ([(0, 0)] if at[0] > 0 else []) + [(int(f), i) for i, f in enumerate(at, 1)]
     return values
 
 
 def look_preset_path(name):
-    want = norm_word(os.path.splitext(os.path.basename(str(name)))[0])
+    want = os.path.splitext(os.path.basename(str(name)))[0].strip()
+    short = re.match(r"^(?:textizo3d)?[-_ ]*(\d{1,3})([a-z])$", want, re.I)   # 03A, 3a, Textizo3D 3A
+    if short:
+        want = "%s-%02d%s" % (PREFIX, int(short.group(1)), short.group(2))
+    want = norm_word(want)
     if os.path.isdir(PRESETS):
         for file_name in sorted(os.listdir(PRESETS)):
             if file_name.lower().endswith(".setting") and norm_word(os.path.splitext(file_name)[0]) == want:
@@ -970,6 +994,7 @@ def norm_option(entry, value):
 class Report:
     def __init__(self):
         self.errors, self.warnings, self.notes, self.info, self.unknown = [], [], [], [], []
+        self.last_word = None  # the frame the last word comes in on (Words Shown's keys)
 
     def error(self, msg):
         self.errors.append(msg)
@@ -1166,6 +1191,8 @@ def check_values(values, ref, report, frames=None, aspect=16 / 9.0, written=None
     # Rows and timing.
     counts = (letters, words, lines)
     clip = frames
+    sync = bool(values.get("T3InSync"))  # the In rows play for each word, from the frame it comes in
+    longest = max([len(w) for w in str(text).split()] or [1])
     on_rows = {"in": [], "out": []}
     for side in ("in", "out"):
         parts = []
@@ -1175,15 +1202,17 @@ def check_values(values, ref, report, frames=None, aspect=16 / 9.0, written=None
                 continue
             start, end = int(values.get(rid + "Start", 0)), int(values.get(rid + "End", 0))
             on_rows[side].append((key, start, end))
-            n, each, gap = row_timing(values, side, key, counts)
+            by_word = sync and side == "in"
+            n, each, gap = row_timing(values, side, key, (longest, 1, 1) if by_word else counts)
             by = ref["inputs"][rid + "Pieces"]["options"][int(values.get(rid + "Pieces", 0))].lower()
             order = ref["inputs"][rid + "Order"]["options"][int(values.get(rid + "Order", 0))]
             ease = ref["inputs"][rid + "Ease"]["options"][int(values.get(rid + "Ease", 0))]
-            parts.append("%s %s %d-%d (%d %s, %s, each %s frames, %s apart, %s)" % (
-                key, by, start, end, n, by, order, fmt_num(round(each, 1)), fmt_num(round(gap, 1)), ease))
+            parts.append("%s %s %d-%d%s (%d %s, %s, each %s frames, %s apart, %s)" % (
+                key, by, start, end, " for each word" if by_word else "", n, by if n > 1 or not by_word else "piece", order,
+                fmt_num(round(each, 1)), fmt_num(round(gap, 1)), ease))
             if end <= start:
                 report.warn("%s %s: End Frame %d is not after Start Frame %d (it plays as one frame)" % (side, key, end, start))
-            if clip and end > clip - 1:
+            if clip and end > clip - 1 and not by_word:
                 report.warn("%s %s ends on frame %d, after the clip's last frame %d" % (side, key, end, clip - 1))
             if side == "in" and end - start > 45:
                 report.note("in %s takes %d frames: Textizo3D looks best with fast reveals (8 to 24 frames)" % (key, end - start))
@@ -1193,8 +1222,12 @@ def check_values(values, ref, report, frames=None, aspect=16 / 9.0, written=None
                     report.note("in position moves the letters %s units: long slides are off the house style "
                                 "(a blur-in, a size pop or a flip read better)" % fmt_num(round(dist, 2)))
         report.info.append((side, "; ".join(parts) if parts else "no rows on"))
-    if on_rows["in"] and on_rows["out"]:
-        last_in = max(e for _, _, e in on_rows["in"])
+    last_in = max([e for _, _, e in on_rows["in"]] or [0])
+    if sync:  # the last word's own window
+        last_in = (report.last_word or 0) + last_in - min([s for _, s, _ in on_rows["in"]] or [0])
+        if clip and last_in > clip - 1:
+            report.warn("the last word is in on frame %d, after the clip's last frame %d" % (last_in, clip - 1))
+    if on_rows["in"] and on_rows["out"] and not (sync and report.last_word is None):
         first_out = min(s for _, s, _ in on_rows["out"])
         if first_out < last_in:
             report.warn("the Out rows start (frame %d) before the In rows end (frame %d)" % (first_out, last_in))
@@ -1203,7 +1236,15 @@ def check_values(values, ref, report, frames=None, aspect=16 / 9.0, written=None
     if clip and not on_rows["out"]:
         pass
     moving = any(k in ("position", "rotation", "size", "explosion") for side in on_rows for k, _, _ in on_rows[side])
-    if moving and not values.get("MotionBlur"):
+    if sync:   # what a word shows on its own frame (guide section 4)
+        if values.get("MotionBlur"):
+            report.warn("MotionBlur 1 makes every timed word half transparent on its own frame: write 0")
+        first = min([s for _, s, _ in on_rows["in"]] or [0])
+        if any(k == "opacity" and s == first for k, s, _ in on_rows["in"]) and not values.get(
+                row_ids("in", "opacity") + "From"):
+            report.note("the In Opacity row starts from 0, so a word is still invisible on its own frame: turn the row off "
+                        "for words that must hit a beat")
+    elif moving and not values.get("MotionBlur"):
         report.note("fast moves look smoother with MotionBlur 1 (Camera page)")
 
     # Layout.
@@ -1243,16 +1284,56 @@ def norm_path(path):
     return path.replace("\\", "/").lower().lstrip("./")
 
 
-def check_text(text, ref, frames=None, aspect=16 / 9.0):
-    """(report, tool name, input count, others) for settings text; raises ValueError when unreadable."""
+def spline_keys(spline):
+    """[(frame, value)] of a BezierSpline, in time order."""
+    cells = spline.get("KeyFrames")
+    keys = []
+    for frame, cell in (cells.fields.items() if isinstance(cells, Table) else ()):
+        if is_number(frame) and isinstance(cell, Table) and cell.items and is_number(cell.items[0]):
+            keys.append((frame, cell.items[0]))
+    return sorted(keys)
+
+
+def check_keys(fid, source, splines, others, values, ref, report):
+    """An input with keys (Input { SourceOp = "<spline>", Source = "Value", }): its spline is in the file, and Words Shown
+    has a key for every word (guide section 4)."""
+    if source not in splines:
+        if source in [name for name, _ in others]:
+            report.note("%s is driven by %s: kept as it is, not checked" % (fid, source))
+        else:
+            report.warn("%s takes its keys from %s, which is not in the file: write that BezierSpline too" % (fid, source))
+        return
+    keys = spline_keys(splines[source])
+    report.info.append(("keys", "%s %s" % (fid, ", ".join("%s on frame %s" % (fmt_num(v), fmt_num(f)) for f, v in keys[:12]) +
+                                           (" ..." if len(keys) > 12 else "") if keys else "%s (%s has none)" % (fid, source))))
+    if fid != "T3InSyncWords":
+        return
+    words = text_pieces(str(values.get("Text", ref["inputs"]["Text"].get("default") or "")))[1]
+    have = {v for _, v in keys}
+    missing = [n for n in range(1, words + 1) if n not in have]
+    if missing:
+        report.warn("the text has %d words; %s has no key for number %s (guide section 4)" % (
+            words, source, ", ".join(str(n) for n in missing[:8])))
+    report.last_word = max([f for f, v in keys if 1 <= v <= words] or [0])
+    if any(later <= sooner for (_, sooner), (_, later) in zip(keys, keys[1:])):
+        report.warn("%s: each key's number must be higher than the one before (0 on frame 0, then 1, 2, 3 ...)" % source)
+    if not values.get("T3InSync"):
+        report.warn("T3InSync is not 1, so the words' keys do nothing")
+
+
+def node_count(text):
+    return len(find_tools(read_setting_text(text))[0])
+
+
+def check_text(text, ref, frames=None, aspect=16 / 9.0, which=0):
+    """(report, tool name, input count, others) for one Textizo3D node of settings text (the first one, or `which`);
+    raises ValueError when unreadable."""
     root = read_setting_text(text)
     tools, splines, others = find_tools(root)
     if not tools:
         raise ValueError("no %s node in the file" % TOOL_TYPE)
     report = Report()
-    name, tool = tools[0]
-    if len(tools) > 1:
-        report.note("the file has %d Textizo3D nodes; only %s was checked" % (len(tools), name))
+    name, tool = tools[which]
     inputs = tool.get("Inputs")
     if not isinstance(inputs, Table):
         raise ValueError("%s has no Inputs = { ... }" % name)
@@ -1277,7 +1358,11 @@ def check_text(text, ref, frames=None, aspect=16 / 9.0):
         report.warn("Look is written: loaded onto a node it applies that ready look over these values. Leave it out "
                     "(the values are all here)")
     for fid in animated:
-        report.note("%s is keyframed (from Resolve): kept as it is, not checked" % fid)
+        if fid not in ref["by_fusion"]:
+            close = suggest(fid, ref, fusion=True)
+            report.error("%s is not a Textizo3D input%s: Resolve ignores it" % (fid, " (did you mean %s?)" % close if close else ""))
+            continue
+        check_keys(fid, inputs.fields[fid].get("SourceOp"), splines, others, values, ref, report)
     full = defaults(ref)
     full.update(values)
     check_values(full, ref, report, frames, aspect, written=set(values))
@@ -1431,24 +1516,35 @@ def cmd_check(args):
     for path in args.files:
         try:
             with open(path, "r", encoding="utf-8-sig", errors="replace") as handle:
-                report, name, count, others = check_text(handle.read(), ref, args.frames, args.aspect)
+                text = handle.read()
+            nodes = [check_text(text, ref, args.frames, args.aspect, which) for which in range(max(1, node_count(text)))]
         except (OSError, ValueError) as exc:
             print("Textizo3D preset check: %s\nERRORS (1):\n  - %s\nResult: FAILED\n" % (os.path.basename(path), exc))
             all_ok = False
             continue
-        all_ok = print_report(path, report, name, count, others) and all_ok
-        print()
+        for report, name, count, others in nodes:
+            all_ok = print_report(path, report, name, count, others) and all_ok
+            print()
     return 0 if all_ok else 1
 
 
 def setting_to_spec(text, ref, name=None):
-    tools, _, _ = find_tools(read_setting_text(text))
+    tools, splines, _ = find_tools(read_setting_text(text))
     if not tools:
         raise ValueError("no %s node in the file" % TOOL_TYPE)
     values, animated = tool_values(tools[0][1], ref)
     full = defaults(ref)
     full.update(values)
     spec = values_to_spec(full, ref, name)
+    if "T3InSyncWords" in animated and full.get("T3InSync"):   # the words' keys, one a word: words_at
+        spline = splines.get(tools[0][1].get("Inputs").fields["T3InSyncWords"].get("SourceOp"))
+        keys = [(f, v) for f, v in (spline_keys(spline) if isinstance(spline, Table) else []) if v]
+        if [v for _, v in keys] == list(range(1, text_pieces(str(full.get("Text") or ""))[1] + 1)):
+            spec["words_at"] = [int(f) for f, _ in keys]
+            spec["inputs"].pop("T3InSync")
+            if not spec["inputs"]:
+                spec.pop("inputs")
+            animated.remove("T3InSyncWords")
     if animated:
         spec["notes"] = "keyframed in Resolve (not in this spec): " + ", ".join(animated)
     return spec

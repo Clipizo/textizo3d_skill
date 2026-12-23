@@ -9,12 +9,13 @@ You make looks for **Textizo3D**, a 3D text plugin for DaVinci Resolve. A look i
 
 ## Before you start
 
-- **Read `Textizo3D AI Guide.md` completely, once per session.** It is the reference for:
+- **Read `Textizo3D AI Guide.md` once per session: sections 1 to 13 and 17 to 20.** Don't read section 14 through (half of the guide): it is the list of every control, to search for a name or a word. The guide is the reference for:
   - the text, fonts and what fits in the frame (section 3);
   - the animation rows and their timing (sections 4 to 6);
   - shape, material, camera, light, textures and shaders (sections 7 to 11);
   - the house style and the material recipes (section 12), the ready looks (section 13);
-  - every control and its default (section 14), and how users load a node (section 17).
+  - every control and its default (section 14), and how users load a node (section 17);
+  - lyrics and other timed lines: several nodes, their words' keys, and one camera for them and for TextizoFX's flat text (section 20).
 
   This file only adds the workflow for agents that can use files.
 - **The helper** is `python tools/textizo3d_preset.py` (use `python3` on Mac and Linux, or `py` on some Windows installs). It needs Python 3 and nothing else. It reads `reference/inputs.json`, the list of Textizo3D's controls.
@@ -102,11 +103,12 @@ For a chat answer (no files), `build --compact` writes only what differs from Te
 **Top level:**
 
 - `name`: the short name, for example `Textizo3D-07A` (`07A` works too); the file becomes `Textizo3D-07A.setting`.
-- `look`: optional, a ready look in `presets/` to start from (its values first, then yours). Without it, the spec starts from Textizo3D's defaults.
+- `look`: optional, a ready look in `presets/` to start from (`"Textizo3D-03A"` or just `"03A"`): its values first, then yours. Its In and Out rows stay on; turn off the ones you don't want with `"on": false`. Without a look, the spec starts from Textizo3D's defaults.
 - `text`, `font`, `style`: as in guide section 3. `\n` makes a new line.
 - `inputs`: any input of guide section 14 by its ID: numbers, `true`/`false` for checkboxes, a dropdown's number or its option's name (`"Shadow Only"`, `"Out Back"`), text in quotes. A colour is its ID without Red/Green/Blue (`"FaceColor"`) with `"#RRGGBB"` or `[r, g, b]` from 0 to 1; the single channels (`"FaceColorRed"`) work too. Only IDs whose `role` is `public` in `reference/inputs.json`.
 - `in`, `out`: the animation rows (below).
 - `keys`: the viewer's keyframes of the whole text (guide section 6, "Viewer keyframes"): a list like `[{"frame": 0, "position": [-3, 0, 0], "ease": "out_back"}, {"frame": 18, "position": [0, 0, 0]}]`, each with `frame` (from the clip's first frame) and any of `position` (`[x, y, z]`), `size`, `rotation` (`[x, y, z]` degrees) and `ease` (a row ease's name, `hold`, or `"cubic-bezier(x1, y1, x2, y2)"` for a curve of your own); fields left out keep the node's values. `keys_base` is rarely needed (the guide says when).
+- `words_at`: words timed to speech or music: the frame each word starts on, one whole number per word (`[10, 22, 34]`), counted from the clip's first frame. The tool turns Sync to Speech on and writes the keys as a second node (guide section 4). The In rows then play for each word from its frame: give them a short window for one word, leave `MotionBlur` off, and use no `opacity` row for words that must hit a beat. For a song, write one spec per line, then put the built nodes into one composition (guide section 20).
 - `frames`: the clip length, used by the check (the same as `--frames`). `aspect`: the frame's width / height for the fit estimate (0.5625 for 9:16). `notes`: ignored; use it for your own comments.
 
 **Rows** (the keys of `in` and `out`): `opacity`, `blur`, `position`, `size`, `tracking`, `rotation`, `explosion`. Each row you list is turned on (write `"on": false` to turn off a row a look has). Fields:

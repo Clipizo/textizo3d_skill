@@ -45,7 +45,7 @@ You are making a **Textizo3D node**: plain text in Fusion's settings format that
 
 **Checklist (check every item before you answer):**
 
-- [ ] **One node, written exactly like the examples.** The text is `{ Tools = ordered() { Textizo3D1 = ofx.com.clipizo.textizo3dfx { Inputs = { ... }, ViewInfo = OperatorInfo { Pos = { 0, 0 } }, }, }, ActiveTool = "Textizo3D1" }` with exactly one node. No comments.
+- [ ] **One node, written exactly like the examples.** The text is `{ Tools = ordered() { Textizo3D1 = ofx.com.clipizo.textizo3dfx { Inputs = { ... }, ViewInfo = OperatorInfo { Pos = { 0, 0 } }, }, }, ActiveTool = "Textizo3D1" }` with exactly one node. No comments. Only words timed to speech (section 4), a camera move (section 9) and several timed lines (section 20) need more nodes.
 - [ ] **Always write `Text`, `Font` and `Style`.** `Font` and `Style` are the font's family and style names (section 3). Never write `FontMenu`, `StyleMenu` or `Look`.
 - [ ] **Colours are three inputs**, each from 0 to 1: `FaceColorRed`, `FaceColorGreen`, `FaceColorBlue` (and the same for every colour in section 14).
 - [ ] **Animation rows:** a row moves only with its `...On` input at 1. For every row you turn on, write its frames, values, `Pieces`, `Order` and `Ease` wherever they differ from the row's defaults (section 14: In rows run from frame 0 to 30, Out rows from 90 to 115). Frames are whole numbers and every row ends before the clip's last frame.
@@ -188,7 +188,26 @@ Common rows:
 - **Assemble:** Explosion from 1.5 to 0 with Opacity, Out Cubic; out: Explosion to 1.5 with Opacity to 0, In Cubic.
 - **Exit:** Opacity to 0 with Blur to 0.1, by words, In Cubic, 8 to 12 frames before the clip ends.
 
-**Sync to Speech** (the In page's first section; inputs `T3InSync` and `T3InSyncWords`, Words Shown): with `T3InSync` 1 the words stay hidden until Words Shown reaches their number (1 the first word, 2 the second ...). Each word's In rows then play from the frame it came in, over their own `Start`–`End` window (the earliest row's `Start` lands on that frame, the others keep their distance from it), its letters staggered within the word; the Out rows keep the clip's own timing. The user keys Words Shown in Resolve to the speech, a key on the frame each word is said; a node you write can turn Sync on and give the In rows a short window for one word (6 to 10 frames, Stagger about 30), but leave `T3InSyncWords` at 0 and tell the user to key it: with no keys at all every word stays hidden.
+**Sync to Speech** (the In page's first section; inputs `T3InSync` and `T3InSyncWords`, Words Shown): with `T3InSync` 1 the words stay hidden until Words Shown reaches their number (1 the first word, 2 the second ...). Each word's In rows then play from the frame it came in, over their own `Start`–`End` window (the earliest row's `Start` lands on that frame, the others keep their distance from it), its letters staggered within the word; the Out rows keep the clip's own timing. Give the In rows a short window for one word (6 to 10 frames, Stagger about 30). Words Shown needs a key on the frame each word is said; with no keys at all every word stays hidden. When you know the frames (the word's second x the frame rate, counted from the clip's first frame), write the keys as a second node beside the first, and connect it:
+
+```
+				T3InSync = Input { Value = 1, },
+				T3InSyncWords = Input { SourceOp = "Textizo3D1Words", Source = "Value", },
+```
+
+```
+		Textizo3D1Words = BezierSpline {
+			KeyFrames = {
+				[0] = { 0, Flags = { Linear = true, }, },
+				[12] = { 1, Flags = { Linear = true, }, },
+				[21] = { 2, Flags = { Linear = true, }, },
+			},
+		},
+```
+
+`[0]` holds 0 (or 1, when the first word is said on frame 0), then comes one key per word: its frame in the brackets, its number after them. Section 20 has a whole file. When you don't know the frames, leave `T3InSyncWords` out and tell the user to key Words Shown in the Inspector, a key on the frame each word is said.
+
+**On its own frame a word looks as its In rows start it.** An Opacity row starts from 0: the word is still invisible there and readable a few frames later. That suits speech and is late for a beat. For words that must hit a beat, leave the Opacity row out and let Size, Position or Blur bring them in. Size goes by words (`Pieces` 1), from about 1.2, or 1.5 for a word that stands alone: by letters, the letters would cross each other. Keep `MotionBlur` 0 in a node with timed words: it mixes in the moment before the key, so each word would be half transparent on its own frame.
 
 **Overlap rows** (1.1; the In page's last four sections, Overlap 1 to 4, IDs `T3Ov1` to `T3Ov4`): each plays one property at frames of its own, on top of the In and Out rows: a pop that settles, a bounce after the text lands, a spin while it slides in. A row's inputs (`T3Ov1` + the ending):
 
@@ -313,6 +332,7 @@ With the kit's tool, write keys in the spec as a list (fields left out keep the 
 - `T3CamTilt` (default 10): above (positive) or below (negative) the text. -12 to -16 looks up at it, which makes it feel big.
 - `T3CamTargetY`: the height the camera looks at.
 - `T3CamDrift` (degrees) and `T3CamPush` (percent): a slow orbit and push-in over the whole clip. They make every frame different, so the still frames are drawn every time.
+- **A camera move of your own** (a turn, a push-in on a word): keys on `T3CamOrbit`, `T3CamTilt`, `T3CamDistance` or `T3CamTargetY`, written as a second node like the words' keys (section 4), for example `T3CamOrbit = Input { SourceOp = "CameraOrbit", Source = "Value", },`. For a move that starts and ends softly give the keys handles, a third of the way to the other key: `CameraOrbit = BezierSpline { KeyFrames = { [0] = { -30, RH = { 40, -30 }, }, [119] = { 25, LH = { 79, 25 }, }, }, },`. Several Textizo3D nodes that name the same spline share the camera (section 20).
 - **Render Quality:** `MotionBlur` (1 smooths fast moves; `BlurQuality` samples, default 4; `ShutterAngle` default 180), `EdgeSmoothing` (1 off, 2 four samples (default), 3 to 8 eight samples), `T3HoldStill` (keep it 1).
 
 ## 10. Light, shadows and reflections
@@ -383,7 +403,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 - **Weight:** heavy fonts (Anton, Archivo Black, Luckiest Guy, Montserrat Black, Poppins Black, Impact) read best in 3D. Give them depth (`ExtrusionDepth` 0.3 to 0.4) and a small bevel (0.02 to 0.04).
 - **Camera:** the default three-quarter view, or a low hero angle (`T3CamTilt` -12 to -16, `T3CamFov` 40 to 45, `T3CamDistance` 3 to 3.5).
 - **Over footage:** a Shadow Only floor or wall, and Edge Glow or a darker side colour to separate the text from the picture.
-- **Moving letters:** `MotionBlur` 1.
+- **Moving letters:** `MotionBlur` 1, but not with words timed to speech or music (section 4).
 
 **Material recipes** (checked in Textizo3D's renders; values not listed stay at their defaults):
 
@@ -422,6 +442,9 @@ Textizo3D's **Look** menu has these looks. On the Edit page, or on a node alread
 | Textizo3D-15A | 15 | Arena chrome: silver letters lit by a ring's red and blue lights, a red edge glow. |
 | Textizo3D-16A | 16 | Money glow: bright green faces with fine light flecks, a deep extrusion with streaks seen from below, a thin light-green edge glow and a green bloom; high in the frame. |
 <!-- /looks -->
+
+- **A look brings its own In and Out rows.** They play until you write their `...On` as 0. Check them first when you add Sync to Speech: a look that fades in letter by letter hides each word on its own frame (section 4).
+- **Chrome mirrors what is opposite it.** The white faces of 04A go dark when the camera looks down on them (`T3CamTilt` over about 5) or the text stands low in the frame (`PositionY` under about -0.5 with `T3CamTilt` 0). A `T3CamTilt` of -5 to -10 keeps them bright.
 
 ## 14. Control reference
 
@@ -1159,9 +1182,251 @@ The first ready look, `Textizo3D-01A`: deep royal-blue glitter letters with navy
 
 ## 19. Limits
 
-- One node draws one text block (up to a few lines). For several titles, paste several nodes.
-- No keyframes: a node from this guide animates with its rows. The user can keyframe any control in Resolve afterwards.
+- One node draws one text block (up to a few lines). For several titles, paste several nodes; for lines with their own timing, see section 20.
+- The text moves with its rows. Keys are for Words Shown (section 4) and the camera (section 9); the user can keyframe any other control in Resolve afterwards.
 - Letters are drawn one by one, left to right (section 3).
 - Textures, environment images and shaders are files: the user's own must exist on the computer that renders. Textures Textizo3D carries (`textures/...`) are always there.
 - The `Look` menu, `FontMenu` and `StyleMenu` are never written (section 2).
 - There is no colour management: colours are drawn as written, lit, over a transparent background.
+
+## 20. Lyrics and other timed lines (Fusion page)
+
+Several Textizo3D nodes in one composition make a verse: one node for each line, or for each group of lines that come and go together. Each has its own words' keys, a Merge puts one over the other, and one camera can move them all. A node draws nothing before its first word, so every node stays in the composition from start to end.
+
+1. **Get the second each word starts** (from the user, a transcript with word times or a subtitle file). Frame = round((the word's second - the second the composition starts at) x fps). Every node counts from the composition's first frame.
+2. **Write each line's keys** (section 4) and In rows of 6 to 10 frames for one word, without an Opacity row when the words must hit a beat. Lines on screen together get their own `PositionY`: 0.9 apart at Size 1.
+3. **Clear a line before another takes its place:** an Out Opacity row by lines (`Pieces` 2) over 4 to 8 frames that ends at or before the new line's first word.
+4. **One camera:** the same splines for the camera inputs that move (section 9), the same values for the others, and `FitToFrame` 0. With TextizoFX's flat text in the same composition, see "Flat and 3D text under one camera" below.
+
+Two lines, their words on frames 6 and 20, then 34 and 46, gone by frame 108, with a camera that turns and comes closer:
+
+```lua
+{
+	Tools = ordered() {
+		Line1 = ofx.com.clipizo.textizo3dfx {
+			Inputs = {
+				Text = Input { Value = "EVERY WORD", },
+				Font = Input { Value = "Anton", },
+				Style = Input { Value = "Regular", },
+				FitToFrame = Input { Value = 0, },
+				PositionY = Input { Value = 0.45, },
+				T3InSync = Input { Value = 1, },
+				T3InSyncWords = Input { SourceOp = "Line1Words", Source = "Value", },
+				T3InSizeOn = Input { Value = 1, },
+				T3InSizePieces = Input { Value = 1, },
+				T3InSizeEnd = Input { Value = 8, },
+				T3InSizeFrom = Input { Value = 1.2, },
+				T3InSizeEase = Input { Value = 5, },
+				T3OutOpacityOn = Input { Value = 1, },
+				T3OutOpacityPieces = Input { Value = 2, },
+				T3OutOpacityStart = Input { Value = 100, },
+				T3OutOpacityEnd = Input { Value = 108, },
+				T3CamOrbit = Input { SourceOp = "CameraOrbit", Source = "Value", },
+				T3CamDistance = Input { SourceOp = "CameraDistance", Source = "Value", },
+			},
+			ViewInfo = OperatorInfo { Pos = { 0, 0 } },
+		},
+		Line1Words = BezierSpline {
+			KeyFrames = {
+				[0] = { 0, Flags = { Linear = true, }, },
+				[6] = { 1, Flags = { Linear = true, }, },
+				[20] = { 2, Flags = { Linear = true, }, },
+			},
+		},
+		Line2 = ofx.com.clipizo.textizo3dfx {
+			Inputs = {
+				Text = Input { Value = "ON TIME", },
+				Font = Input { Value = "Anton", },
+				Style = Input { Value = "Regular", },
+				FitToFrame = Input { Value = 0, },
+				PositionY = Input { Value = -0.45, },
+				T3InSync = Input { Value = 1, },
+				T3InSyncWords = Input { SourceOp = "Line2Words", Source = "Value", },
+				T3InSizeOn = Input { Value = 1, },
+				T3InSizePieces = Input { Value = 1, },
+				T3InSizeEnd = Input { Value = 8, },
+				T3InSizeFrom = Input { Value = 1.2, },
+				T3InSizeEase = Input { Value = 5, },
+				T3OutOpacityOn = Input { Value = 1, },
+				T3OutOpacityPieces = Input { Value = 2, },
+				T3OutOpacityStart = Input { Value = 100, },
+				T3OutOpacityEnd = Input { Value = 108, },
+				T3CamOrbit = Input { SourceOp = "CameraOrbit", Source = "Value", },
+				T3CamDistance = Input { SourceOp = "CameraDistance", Source = "Value", },
+			},
+			ViewInfo = OperatorInfo { Pos = { 0, 66 } },
+		},
+		Line2Words = BezierSpline {
+			KeyFrames = {
+				[0] = { 0, Flags = { Linear = true, }, },
+				[34] = { 1, Flags = { Linear = true, }, },
+				[46] = { 2, Flags = { Linear = true, }, },
+			},
+		},
+		CameraOrbit = BezierSpline {
+			KeyFrames = {
+				[0] = { -30, RH = { 40, -30 }, },
+				[119] = { 25, LH = { 79, 25 }, },
+			},
+		},
+		CameraDistance = BezierSpline {
+			KeyFrames = {
+				[0] = { 5.4, Flags = { Linear = true, }, },
+				[119] = { 4.4, Flags = { Linear = true, }, },
+			},
+		},
+		Merge1 = Merge {
+			Inputs = {
+				Background = Input { SourceOp = "Line1", Source = "Output", },
+				Foreground = Input { SourceOp = "Line2", Source = "Output", },
+			},
+			ViewInfo = OperatorInfo { Pos = { 110, 66 } },
+		},
+	},
+	ActiveTool = "Merge1"
+}
+```
+
+A third line needs `Line3`, `Line3Words` and a `Merge2` with `Merge1` as its Background and `Line3` as its Foreground, and so on. The last Merge goes to MediaOut1.
+
+### Flat and 3D text under one camera
+
+TextizoFX (flat text) and Textizo3D work side by side in one composition, for example small flat words over one big 3D word. Write TextizoFX's nodes by its own guide (github.com/Clipizo/textizofx_skill). The two have no camera in common, so the camera's keys go on a Transform node named `CAMERA` that is connected to nothing, and every text reads it through expressions. The camera of the whole video is then two curves the user can change by hand:
+
+| `CAMERA` | Textizo3D | TextizoFX |
+|---|---|---|
+| `Size`: how close (1 as designed, 1.1 is 10% closer) | `T3CamDistance`: `4.8/CAMERA.Size` | `Size`: `1.4*CAMERA.Size`; `Center`: `Point(0.5, 0.5+0.3*CAMERA.Size)` |
+| `Angle`: how far turned, in degrees | `T3CamOrbit`: `0+CAMERA.Angle` | `RotationY`: `0-CAMERA.Angle` |
+
+4.8, 1.4 and 0 are each text's own values, and 0.3 is how far above the middle the flat text stands (minus for below). Write the value and the expression, as in the example, and `FitToFrame` 0 in every text, or it shrinks back as the camera comes closer.
+
+- **More than one TextizoFX text:** never join TextizoFX nodes with Merges: not two of them on one Merge, not a Merge of its own for each, also not with a 3D text between them. Up to TextizoFX 1.5.7 that fails to render on Windows. Connect what lies under a TextizoFX node (the other text, or the Merge with the 3D text) to its Source instead. Textizo3D nodes can meet in a Merge.
+
+- **Each text only on its own frames:** `EnabledRegion = TimeRegion { { Start = 54, End = 119 } },` as the first line of a text node and of its Merge. Outside them Fusion skips both, which keeps a long song fast. The lowest text gets none: on a frame where everything is skipped there is no picture at all, and the render stops with an error.
+- **A push on a beat:** a key with the old value on the frame before the beat, the new value 2 to 5 frames later. Ease back before the next push, or come a little closer with each one until the big word.
+
+Three flat words on frames 0, 18 and 36, a big one on frame 54, and a camera that turns and comes closer in two steps:
+
+```lua
+{
+	Tools = ordered() {
+		CAMERA = Transform {
+			NameSet = true,
+			Inputs = {
+				Size = Input { SourceOp = "CameraSize", Source = "Value", },
+				Angle = Input { SourceOp = "CameraAngle", Source = "Value", },
+			},
+			ViewInfo = OperatorInfo { Pos = { 0, -99 } },
+		},
+		CameraSize = BezierSpline {
+			KeyFrames = {
+				[0] = { 1, Flags = { Linear = true, }, },
+				[71] = { 1, Flags = { Linear = true, }, },
+				[76] = { 1.06, Flags = { Linear = true, }, },
+				[89] = { 1.06, Flags = { Linear = true, }, },
+				[94] = { 1.12, Flags = { Linear = true, }, },
+			},
+		},
+		CameraAngle = BezierSpline {
+			KeyFrames = {
+				[0] = { 0, Flags = { Linear = true, }, },
+				[62] = { 0, Flags = { Linear = true, }, },
+				[68] = { 8, Flags = { Linear = true, }, },
+				[80] = { 8, Flags = { Linear = true, }, },
+				[86] = { 0, Flags = { Linear = true, }, },
+			},
+		},
+		SmallText = ofx.com.clipizo.textizofx {
+			Inputs = {
+				StateVersion = Input { Value = 12, },
+				StyledText = Input { Value = "STAY WITH ME", },
+				TextEdited = Input { Value = 1, },
+				Font = Input { Value = "Montserrat", },
+				Style = Input { Value = "Black", },
+				FitToFrame = Input { Value = 0, },
+				Size = Input { Value = 1.4, Expression = "1.4*CAMERA.Size", },
+				Center = Input { Value = { 0.5, 0.8 }, Expression = "Point(0.5, 0.5+0.3*CAMERA.Size)", },
+				RotationY = Input { Value = 0, Expression = "0-CAMERA.Angle", },
+				InSyncEnable = Input { Value = 1, },
+				InSyncWords = Input { SourceOp = "SmallWords", Source = "Value", },
+				InblurEnable = Input { Value = 1, },
+				TextizoStore = Input { Value = "InblurFollower\t1\nInblurAnimationEnd\t5\nInblurStagger\t0\nInblurStartValue\t0.08\nRowExtrasKept\t2\n", },
+			},
+			ViewInfo = OperatorInfo { Pos = { 0, 0 } },
+		},
+		SmallWords = BezierSpline {
+			KeyFrames = {
+				[0] = { 1, Flags = { Linear = true, }, },
+				[18] = { 2, Flags = { Linear = true, }, },
+				[36] = { 3, Flags = { Linear = true, }, },
+			},
+		},
+		BigText = ofx.com.clipizo.textizo3dfx {
+			EnabledRegion = TimeRegion { { Start = 54, End = 119 } },
+			Inputs = {
+				Text = Input { Value = "TONIGHT", },
+				Font = Input { Value = "Anton", },
+				Style = Input { Value = "Regular", },
+				Size = Input { Value = 1.7, },
+				FitToFrame = Input { Value = 0, },
+				PositionY = Input { Value = -0.2, },
+				T3CamDistance = Input { Value = 4.8, Expression = "4.8/CAMERA.Size", },
+				T3CamOrbit = Input { Value = 0, Expression = "0+CAMERA.Angle", },
+				T3CamTilt = Input { Value = -8, },
+				T3InSync = Input { Value = 1, },
+				T3InSyncWords = Input { SourceOp = "BigWords", Source = "Value", },
+				T3InSizeOn = Input { Value = 1, },
+				T3InSizePieces = Input { Value = 1, },
+				T3InSizeEnd = Input { Value = 7, },
+				T3InSizeFrom = Input { Value = 1.5, },
+				T3InSizeEase = Input { Value = 5, },
+			},
+			ViewInfo = OperatorInfo { Pos = { 0, 66 } },
+		},
+		BigWords = BezierSpline {
+			KeyFrames = {
+				[0] = { 0, Flags = { Linear = true, }, },
+				[54] = { 1, Flags = { Linear = true, }, },
+			},
+		},
+		Merge1 = Merge {
+			EnabledRegion = TimeRegion { { Start = 54, End = 119 } },
+			Inputs = {
+				Background = Input { SourceOp = "SmallText", Source = "Output", },
+				Foreground = Input { SourceOp = "BigText", Source = "Output", },
+			},
+			ViewInfo = OperatorInfo { Pos = { 110, 66 } },
+		},
+	},
+	ActiveTool = "Merge1"
+}
+```
+
+**If you can run scripts in Resolve** (Python; `comp` is the composition, open on the Fusion page):
+
+```python
+from collections import OrderedDict   # readstring needs this name in your script
+resolve.OpenPage("fusion")            # on the Edit page Paste does nothing
+comp.CurrentFrame.FlowView.Select()   # nothing selected: else the selected node goes into the first pasted one's Source
+comp.Paste(bmd.readstring(text))      # text: the whole file. comp.Paste(text) pastes nothing
+comp.FindTool("MediaOut1").ConnectInput("Input", comp.FindTool("Merge1"))
+```
+
+To time a node that is already there, set all its keys at once:
+
+```python
+node.SetInput("T3InSync", 1)
+node.AddModifier("T3InSyncWords", "BezierSpline")
+keys = {0: {1: 0, "Flags": {"Linear": True}}}
+for number, frame in enumerate([6, 20], 1):       # the frame each word starts at
+    keys[frame] = {1: number, "Flags": {"Linear": True}}
+node.T3InSyncWords.GetConnectedOutput().GetTool().SetKeyFrames(keys, True)
+```
+
+`AddModifier` puts a key of its own at the playhead's frame, and `True` takes it away again. Left there, it changes how many words show from that frame on.
+
+- Fusion renames the splines it pastes, so `comp.FindTool("Line1Words")` finds nothing. Get them through the input they drive: `comp.FindTool("Line1").T3InSyncWords.GetConnectedOutput().GetTool()`.
+- Frame 0 of the composition is the first frame of its clip. At 24 fps, a word at second 13 of the song, in a clip that starts at second 12, is on frame 24.
+- `timeline.InsertFusionCompositionIntoTimeline()` moves what is already on the timeline back by the new clip's length, the song too. Put the Fusion clip in first, or check afterwards where the song starts.
+
+Look at a few frames before you say it is done: one inside each line's words, one with all lines, one after the last exit.

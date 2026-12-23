@@ -1,10 +1,10 @@
 {
  "product": "Textizo3D",
- "version": "1.3",
+ "version": "1.5.4",
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
- "generated": "2026-12-05",
- "parameters": "t3_params_gen.h 968113484741",
+ "generated": "2026-12-23",
+ "parameters": "t3_params_gen.h 1074c27d0c83",
  "pages": [
   "Text",
   "In",
@@ -5544,6 +5544,29 @@
    ],
    "hint": "Multiplies the shaders' iTime."
   },
+  "TexSet": {
+   "label": "Texture Set",
+   "page": "Textures",
+   "section": "Texture Sets",
+   "kind": "choice",
+   "role": "ui",
+   "why": "a menu that puts one of the user's saved texture sets on the clip (its entries are the user's own)",
+   "default": 0,
+   "options": [
+    "None"
+   ],
+   "hint": "Puts a saved set's pictures and shaders on this clip (this page only; the rest of the look stays)."
+  },
+  "TexSetName": {
+   "label": "Set Name",
+   "page": "Textures",
+   "section": "Texture Sets",
+   "kind": "string",
+   "role": "ui",
+   "why": "the name Save Texture Set gives a set of the user's own; not part of a look",
+   "default": "",
+   "hint": "The name your set gets in the Texture Set menu."
+  },
   "T3FloatOn": {
    "label": "Float",
    "page": "Effects",
@@ -7083,6 +7106,14 @@
   },
   "DepthSize": {
    "label": "Depth Size",
+   "page": "Text",
+   "section": "",
+   "kind": "string",
+   "role": "internal",
+   "default": ""
+  },
+  "PieceFirst": {
+   "label": "Piece First",
    "page": "Text",
    "section": "",
    "kind": "string",
