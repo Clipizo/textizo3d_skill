@@ -272,11 +272,22 @@ def find_tools(root):
 
 # --------------------------------------------------------------------------- the control list
 
+# What every node has from Fusion itself (its Settings tab and masks), as Resolve 21.2's GetInputList names them.
+FUSION_OWN = set("""AllowResize ApplyMaskInverted Blank1 Blank2 Blank4 Blank5 Blank6 Blend CenterBias Comments CommentsNest CorrectEdges
+    EffectMask EffectMask_LayerSelect EndRenderScript EndRenderScripts FitMask FrameRenderScript FrameRenderScriptNest HideInputs LayerSpacer
+    LayersNest MaskChannel MaskClipBlack MaskClipWhite MaskHigh MaskLow MaterialID MotionBlur MultiplyByMask ObjectID ProcessAlpha ProcessBlue
+    ProcessGreen ProcessLayers ProcessLayersCustom ProcessRed ProcessWhenBlendIs00 Quality SampleSpread SettingsNest ShutterAngle
+    Source_LayerSelect StartRenderScript StartRenderScripts UseGPU UseMaterial UseObject""".split())
+
+
 def load_reference():
     with open(INPUTS_PATH, "r", encoding="utf-8") as handle:
         ref = json.load(handle)
     ref["by_fusion"] = {}
+    ref["taken"] = {}  # {"MotionBlur": "ofxMotionBlur"}: names Fusion has itself, and what it calls Textizo3D's
     for key, entry in ref["inputs"].items():
+        if entry.get("plugin_name"):
+            ref["taken"][entry["plugin_name"]] = key
         if entry.get("kind") == "color":
             for part, fid in zip(COLOR_PARTS, entry["fusion"]):
                 ref["by_fusion"][fid] = (key, COLOR_PARTS.index(part))
@@ -403,12 +414,26 @@ def same_value(a, b):
 
 
 def tool_values(tool, ref, report=None):
-    """{input key: value} of a Textizo3D node's Inputs (colours gathered as [r, g, b])."""
+    """{input key: value} of a Textizo3D node's Inputs (colours gathered as [r, g, b]). MotionBlur and ShutterAngle are Fusion's
+    own there; files made before this kit knew it have them for Textizo3D's, so they are read as those when the node has no
+    ofxMotionBlur and ofxShutterAngle (check_text says so)."""
     inputs = tool.get("Inputs")
     values, partial, animated = {}, {}, []
     if not isinstance(inputs, Table):
         return values, animated
     for fid, inp in inputs.fields.items():
+        if fid in ref["taken"]:
+            if ref["taken"][fid] not in inputs.fields and isinstance(inp, Table) and is_number(inp.get("Value")):
+                values[ref["taken"][fid]] = inp.get("Value")
+            continue
+        if fid in FUSION_OWN:
+            if report:
+                report.fusion.append(fid)
+            continue
+        if fid == "Source":  # (the picture behind the text, another node's)
+            if report and not (isinstance(inp, Table) and inp.get("SourceOp") is not None):
+                report.error('Source takes another node\'s picture: Source = Input { SourceOp = "Merge1", Source = "Output", },')
+            continue
         if not isinstance(inp, Table):
             if report:
                 report.error("%s is not written as Input { Value = ... }" % fid)
@@ -832,6 +857,7 @@ def spec_values(spec, ref, notes):
     if not isinstance(raw, dict):
         raise ValueError("inputs: an object like {\"Size\": 1.2}")
     for rid, value in raw.items():
+        rid = ref["taken"].get(rid, rid)
         if rid in ref["by_fusion"] and ref["by_fusion"][rid][1] is not None:
             key, part = ref["by_fusion"][rid]
             if not is_number(value):
@@ -994,6 +1020,7 @@ def norm_option(entry, value):
 class Report:
     def __init__(self):
         self.errors, self.warnings, self.notes, self.info, self.unknown = [], [], [], [], []
+        self.fusion = []  # the node's inputs that are Fusion's own
         self.last_word = None  # the frame the last word comes in on (Words Shown's keys)
 
     def error(self, msg):
@@ -1237,15 +1264,15 @@ def check_values(values, ref, report, frames=None, aspect=16 / 9.0, written=None
         pass
     moving = any(k in ("position", "rotation", "size", "explosion") for side in on_rows for k, _, _ in on_rows[side])
     if sync:   # what a word shows on its own frame (guide section 4)
-        if values.get("MotionBlur"):
-            report.warn("MotionBlur 1 makes every timed word half transparent on its own frame: write 0")
+        if values.get("ofxMotionBlur"):
+            report.warn("ofxMotionBlur 1 makes every timed word half transparent on its own frame: write 0")
         first = min([s for _, s, _ in on_rows["in"]] or [0])
         if any(k == "opacity" and s == first for k, s, _ in on_rows["in"]) and not values.get(
                 row_ids("in", "opacity") + "From"):
             report.note("the In Opacity row starts from 0, so a word is still invisible on its own frame: turn the row off "
                         "for words that must hit a beat")
-    elif moving and not values.get("MotionBlur"):
-        report.note("fast moves look smoother with MotionBlur 1 (Camera page)")
+    elif moving and not values.get("ofxMotionBlur"):
+        report.note("fast moves look smoother with ofxMotionBlur 1 (Motion Blur on the Camera page)")
 
     # Layout.
     share = estimate_width(values, ref, aspect)
@@ -1315,14 +1342,44 @@ def check_keys(fid, source, splines, others, values, ref, report):
         report.warn("the text has %d words; %s has no key for number %s (guide section 4)" % (
             words, source, ", ".join(str(n) for n in missing[:8])))
     report.last_word = max([f for f, v in keys if 1 <= v <= words] or [0])
-    if any(later <= sooner for (_, sooner), (_, later) in zip(keys, keys[1:])):
-        report.warn("%s: each key's number must be higher than the one before (0 on frame 0, then 1, 2, 3 ...)" % source)
+    if any(later < sooner for (_, sooner), (_, later) in zip(keys, keys[1:])):
+        report.warn("%s: a key's number is lower than the one before (0 on frame 0, then 1, 2, 3 ...)" % source)
     if not values.get("T3InSync"):
         report.warn("T3InSync is not 1, so the words' keys do nothing")
 
 
 def node_count(text):
     return len(find_tools(read_setting_text(text))[0])
+
+
+def depth_size(value):
+    """Whether Textizo3D reads `value` as a DepthSize: a number above 0 written as text, or "off" (the depth doesn't follow Size)."""
+    if value == "off":
+        return True
+    try:
+        return isinstance(value, str) and 0 < float(value) < float("inf")
+    except ValueError:
+        return False
+
+
+FUSION_DEFAULTS = {"MotionBlur": 0, "ShutterAngle": 180}
+
+
+def check_taken(inputs, ref, report):
+    """MotionBlur and ShutterAngle in a node's text are Fusion's own, which every node has on its Settings tab: Textizo3D's are
+    ofxMotionBlur and ofxShutterAngle (guide section 2)."""
+    there = [fid for fid in ref["taken"] if fid in inputs.fields]
+    used = [fid for fid in there if not isinstance(inputs.fields[fid], Table) or
+            inputs.fields[fid].get("Value") != FUSION_DEFAULTS.get(fid)]
+    if "MotionBlur" in used:
+        report.warn("MotionBlur is Fusion's own blur, not Textizo3D's: it draws the whole node a few times over, so a fast word shows "
+                    "as separate copies, and BlurQuality doesn't change it. Write %s" % ref["taken"]["MotionBlur"])
+    elif used:
+        report.warn("%s is Fusion's own and does nothing here: write %s" % (used[0], ref["taken"][used[0]]))
+    elif there:
+        report.note("%s: Fusion's own, at %s here. Textizo3D's %s" % (
+            " and ".join(there), "their defaults" if len(there) > 1 else "its default",
+            ("are " if len(there) > 1 else "is ") + " and ".join(ref["taken"][fid] for fid in there)))
 
 
 def check_text(text, ref, frames=None, aspect=16 / 9.0, which=0):
@@ -1340,6 +1397,15 @@ def check_text(text, ref, frames=None, aspect=16 / 9.0, which=0):
     for dup in inputs.duplicates:
         report.error("%s is written twice" % dup)
     values, animated = tool_values(tool, ref, report)
+    own = [fid for fid in report.unknown if fid in ref["own"]]
+    saved = len(own) > 4  # (Resolve wrote this node: only it writes all those buttons and sections)
+    if saved:
+        own += [fid for fid in report.unknown if fid in ref["inputs"]]
+        report.unknown = [fid for fid in report.unknown if fid not in own]
+        report.note("Resolve saved this node: %d of its inputs are Textizo3D's own buttons, sections and states, and nothing to check" % len(own))
+    check_taken(inputs, ref, report)
+    if report.fusion:
+        report.note("%s: Fusion's own, on every node (the Settings tab). Textizo3D doesn't read them, and a preset needs none" % ", ".join(report.fusion))
     for fid in report.unknown:
         entry = ref["inputs"].get(fid)
         if fid == "Look":
@@ -1348,13 +1414,16 @@ def check_text(text, ref, frames=None, aspect=16 / 9.0, which=0):
             report.error("%s is a menu that depends on the computer's fonts: leave it out and write Font and Style" % fid)
         elif fid in ("inspector_page",):
             pass
+        elif fid == "DepthSize":
+            if not depth_size(inputs.fields[fid].get("Value")):
+                report.error('DepthSize: write the Size the depth and the bevels are meant at, as text above 0 (for example "1")')
         elif entry is not None:
             report.error("%s is not an input a preset sets: leave it out" % fid)
         else:
             close = suggest(fid, ref, fusion=True)
             report.error("%s is not a Textizo3D input%s: Resolve ignores it" % (
                 fid, " (did you mean %s?)" % close if close else ""))
-    if "Look" in inputs.fields:
+    if "Look" in inputs.fields and not saved:
         report.warn("Look is written: loaded onto a node it applies that ready look over these values. Leave it out "
                     "(the values are all here)")
     for fid in animated:
@@ -1363,6 +1432,9 @@ def check_text(text, ref, frames=None, aspect=16 / 9.0, which=0):
             report.error("%s is not a Textizo3D input%s: Resolve ignores it" % (fid, " (did you mean %s?)" % close if close else ""))
             continue
         check_keys(fid, inputs.fields[fid].get("SourceOp"), splines, others, values, ref, report)
+    if "Size" in animated and "DepthSize" not in inputs.fields:
+        report.note('Size is keyed and DepthSize is not written: the letters grow and their depth and bevels do not. Write DepthSize as the '
+                    'Size they are meant at (guide, Size)')
     full = defaults(ref)
     full.update(values)
     check_values(full, ref, report, frames, aspect, written=set(values))

@@ -45,7 +45,7 @@ You are making a **Textizo3D node**: plain text in Fusion's settings format that
 
 **Checklist (check every item before you answer):**
 
-- [ ] **One node, written exactly like the examples.** The text is `{ Tools = ordered() { Textizo3D1 = ofx.com.clipizo.textizo3dfx { Inputs = { ... }, ViewInfo = OperatorInfo { Pos = { 0, 0 } }, }, }, ActiveTool = "Textizo3D1" }` with exactly one node. No comments. Only words timed to speech (section 4), a camera move (section 9) and several timed lines (section 20) need more nodes.
+- [ ] **One node, written exactly like the examples.** The text is `{ Tools = ordered() { Textizo3D1 = ofx.com.clipizo.textizo3dfx { Inputs = { ... }, ViewInfo = OperatorInfo { Pos = { 0, 0 } }, }, }, ActiveTool = "Textizo3D1" }` with exactly one node. No comments. Only words timed to speech (section 4), a camera move (section 9), several timed lines (section 20) and a flight through words (section 21) need more nodes.
 - [ ] **Always write `Text`, `Font` and `Style`.** `Font` and `Style` are the font's family and style names (section 3). Never write `FontMenu`, `StyleMenu` or `Look`.
 - [ ] **Colours are three inputs**, each from 0 to 1: `FaceColorRed`, `FaceColorGreen`, `FaceColorBlue` (and the same for every colour in section 14).
 - [ ] **Animation rows:** a row moves only with its `...On` input at 1. For every row you turn on, write its frames, values, `Pieces`, `Order` and `Ease` wherever they differ from the row's defaults (section 14: In rows run from frame 0 to 30, Out rows from 90 to 115). Frames are whole numbers and every row ends before the clip's last frame.
@@ -53,6 +53,7 @@ You are making a **Textizo3D node**: plain text in Fusion's settings format that
 - [ ] **Text fits:** the longest line's width follows section 3's rule for the font and Size.
 - [ ] **Files:** textures Textizo3D carries are written `textures/<file>` (section 11); other images and shaders are full paths with forward slashes, and the user must have that file.
 - [ ] **Each ID once.** Do not write the same input twice.
+- [ ] **Motion blur** is `ofxMotionBlur` and `ofxShutterAngle`, never `MotionBlur` or `ShutterAngle` (section 2).
 - [ ] **Name:** the node has a short name like `Textizo3D-07A` (step 4 above).
 
 ---
@@ -92,6 +93,8 @@ Value formats:
 | file | a path in double quotes, with forward slashes | `"textures/<file>"`, `"C:/Users/me/Pictures/marble.jpg"` |
 
 The order of the inputs does not matter.
+
+**Two inputs have another name in a node:** `ofxMotionBlur` and `ofxShutterAngle`. Fusion has a Motion Blur and a Shutter Angle of its own on every node (the Inspector's Settings tab), so it calls Textizo3D's by these names, in the preset file, in scripts and in expressions. `MotionBlur` there switches on Fusion's blur: it draws the whole node a few times over, a fast word shows as separate copies, and `BlurQuality` does nothing to it. All other inputs keep their name, `BlurQuality` too.
 
 **What happens to inputs you leave out:**
 
@@ -137,7 +140,7 @@ The order of the inputs does not matter.
 
 **Letters.** Latin, Cyrillic, Greek and other scripts whose letters stand alone work. Since 1.0.1, Arabic, Persian, Kurdish and Hebrew run right to left with their letters joined (numbers and Latin words inside them stay left to right), and a letter the font lacks is borrowed from a font that has it (Segoe UI, Tahoma or Arial on Windows, Geeza Pro on the Mac); Vazirmatn, one of the bundled fonts, has Arabic and Persian itself. Vowel marks sit roughly over their letters. Scripts that need more shaping (Hindi and the other Indic scripts) don't draw correctly. The In and Out rows count letters in reading order, so right-to-left text animates from the right.
 
-**Will it fit?** With the default camera, a 16:9 frame is about 4.6 units wide where the text stands. The text's width is about Size × Tracking × the sum of its letters' widths. A capital takes, at Size 1: Anton or Bebas Neue 0.33, Oswald 0.38, Impact 0.44, Bangers 0.43, Kanit 0.45, Poppins 0.51, Barlow 0.52, Arial Black 0.56, Roboto 0.57, Inter 0.59, Luckiest Guy 0.61, Montserrat or Rubik 0.63, Archivo Black 0.72 (small letters about 15% less). The camera looks from the side (`T3CamOrbit` -18), so the nearer end looks bigger: keep the line under about 85% of the width. In short, at Size 1 with the default camera:
+**Will it fit?** With the default camera, a 16:9 frame is about 4.6 units wide where the text stands. The text's width is about Size × Tracking × the sum of its letters' widths. A capital takes, at Size 1: Anton or Bebas Neue 0.33, Oswald 0.38, Impact 0.44, Bangers 0.43, Kanit 0.45, Poppins 0.51, Barlow 0.52, Arial Black 0.56, Roboto 0.57, Inter 0.59, Luckiest Guy 0.61, Montserrat or Rubik 0.63, Archivo Black 0.72 (small letters about 15% less, but as much in Anton, Bebas Neue, Bangers, Luckiest Guy and Impact). The camera looks from the side (`T3CamOrbit` -18), so the nearer end looks bigger: keep the line under about 85% of the width. In short, at Size 1 with the default camera:
 
 | Font | Capitals that fit on a line |
 |---|---|
@@ -207,7 +210,7 @@ Common rows:
 
 `[0]` holds 0 (or 1, when the first word is said on frame 0), then comes one key per word: its frame in the brackets, its number after them. Section 20 has a whole file. When you don't know the frames, leave `T3InSyncWords` out and tell the user to key Words Shown in the Inspector, a key on the frame each word is said.
 
-**On its own frame a word looks as its In rows start it.** An Opacity row starts from 0: the word is still invisible there and readable a few frames later. That suits speech and is late for a beat. For words that must hit a beat, leave the Opacity row out and let Size, Position or Blur bring them in. Size goes by words (`Pieces` 1), from about 1.2, or 1.5 for a word that stands alone: by letters, the letters would cross each other. Keep `MotionBlur` 0 in a node with timed words: it mixes in the moment before the key, so each word would be half transparent on its own frame.
+**On its own frame a word looks as its In rows start it.** An Opacity row starts from 0: the word is still invisible there and readable a few frames later. That suits speech and is late for a beat. For words that must hit a beat, leave the Opacity row out and let Size, Position or Blur bring them in. Size goes by words (`Pieces` 1), from about 1.2, or 1.5 for a word that stands alone: by letters, the letters would cross each other. Keep `ofxMotionBlur` 0 in a node with timed words: it mixes in the moment before the key, so each word would be half transparent on its own frame.
 
 **Overlap rows** (1.1; the In page's last four sections, Overlap 1 to 4, IDs `T3Ov1` to `T3Ov4`): each plays one property at frames of its own, on top of the In and Out rows: a pop that settles, a bounce after the text lands, a spin while it slides in. A row's inputs (`T3Ov1` + the ending):
 
@@ -333,7 +336,8 @@ With the kit's tool, write keys in the spec as a list (fields left out keep the 
 - `T3CamTargetY`: the height the camera looks at.
 - `T3CamDrift` (degrees) and `T3CamPush` (percent): a slow orbit and push-in over the whole clip. They make every frame different, so the still frames are drawn every time.
 - **A camera move of your own** (a turn, a push-in on a word): keys on `T3CamOrbit`, `T3CamTilt`, `T3CamDistance` or `T3CamTargetY`, written as a second node like the words' keys (section 4), for example `T3CamOrbit = Input { SourceOp = "CameraOrbit", Source = "Value", },`. For a move that starts and ends softly give the keys handles, a third of the way to the other key: `CameraOrbit = BezierSpline { KeyFrames = { [0] = { -30, RH = { 40, -30 }, }, [119] = { 25, LH = { 79, 25 }, }, }, },`. Several Textizo3D nodes that name the same spline share the camera (section 20).
-- **Render Quality:** `MotionBlur` (1 smooths fast moves; `BlurQuality` samples, default 4; `ShutterAngle` default 180), `EdgeSmoothing` (1 off, 2 four samples (default), 3 to 8 eight samples), `T3HoldStill` (keep it 1).
+- **Render Quality:** `ofxMotionBlur` (1 smooths fast moves; `BlurQuality`, default 4; `ofxShutterAngle`, default 180: the blur is as long as half a frame's move), `EdgeSmoothing` (1 off, 2 four samples (default), 3 to 8 eight samples), `T3HoldStill` (keep it 1).
+- **How much Blur Quality:** the blur is made of that many copies of the text, and a fast word shows them when they lie too far apart. Give it about 20 for each unit the word moves in one frame, whether the word moves or the camera; more in vertical video and for words nearer to the camera than the default 4.8. The default 4 is enough for slow moves, words that fly past the camera need 40 to 64 (64 is the most). Every copy is drawn: a word with 40 takes about twice as long to draw as one without blur.
 
 ## 10. Light, shadows and reflections
 
@@ -403,7 +407,7 @@ void mainImage(out vec4 fragColor, in vec2 fragCoord) {
 - **Weight:** heavy fonts (Anton, Archivo Black, Luckiest Guy, Montserrat Black, Poppins Black, Impact) read best in 3D. Give them depth (`ExtrusionDepth` 0.3 to 0.4) and a small bevel (0.02 to 0.04).
 - **Camera:** the default three-quarter view, or a low hero angle (`T3CamTilt` -12 to -16, `T3CamFov` 40 to 45, `T3CamDistance` 3 to 3.5).
 - **Over footage:** a Shadow Only floor or wall, and Edge Glow or a darker side colour to separate the text from the picture.
-- **Moving letters:** `MotionBlur` 1, but not with words timed to speech or music (section 4).
+- **Moving letters:** `ofxMotionBlur` 1 with enough `BlurQuality` for their speed (section 9), but not with words timed to speech or music (section 4).
 
 **Material recipes** (checked in Textizo3D's renders; values not listed stay at their defaults):
 
@@ -953,9 +957,9 @@ Every input a node can set, with its default. Dropdowns list their numbers. Inpu
 | `T3CamTargetY` | Camera Details: Look At Height | number | 0 | slider -2 to 2 |
 | `T3CamDrift` | Camera Details: Orbit Drift (over clip) | number | 0 | slider -90 to 90 |
 | `T3CamPush` | Camera Details: Push In % (over clip) | number | 0 | slider -50 to 50; allowed -90 to 90 |
-| `MotionBlur` | Render Quality: Motion Blur | checkbox | 0 | 0 or 1 |
+| `ofxMotionBlur` | Render Quality: Motion Blur | checkbox | 0 | 0 or 1 |
 | `BlurQuality` | Render Quality: Blur Quality | integer | 4 | slider 1 to 16; allowed 1 to 64 |
-| `ShutterAngle` | Render Quality: Shutter Angle | number | 180 | slider 0 to 360; allowed 0 to 720 |
+| `ofxShutterAngle` | Render Quality: Shutter Angle | number | 180 | slider 0 to 360; allowed 0 to 720 |
 | `EdgeSmoothing` | Render Quality: Edge Smoothing | integer | 2 | slider 1 to 4; allowed 1 to 8 |
 | `T3HoldStill` | Render Quality: Reuse Still Frames | checkbox | 1 | 0 or 1 |
 
@@ -1127,7 +1131,7 @@ The first ready look, `Textizo3D-01A`: deep royal-blue glitter letters with navy
 				T3CamFov = Input { Value = 34, },
 				T3CamOrbit = Input { Value = -8, },
 				T3CamTilt = Input { Value = -10, },
-				MotionBlur = Input { Value = 1, },
+				ofxMotionBlur = Input { Value = 1, },
 				T3KeyIntensity = Input { Value = 1, },
 				KeyColorRed = Input { Value = 1, },
 				KeyColorGreen = Input { Value = 0.9451, },
@@ -1182,7 +1186,7 @@ The first ready look, `Textizo3D-01A`: deep royal-blue glitter letters with navy
 
 ## 19. Limits
 
-- One node draws one text block (up to a few lines). For several titles, paste several nodes; for lines with their own timing, see section 20.
+- One node draws one text block (up to a few lines). For several titles, paste several nodes; for lines with their own timing, see section 20, and for words in space with a flying camera, section 21.
 - The text moves with its rows. Keys are for Words Shown (section 4) and the camera (section 9); the user can keyframe any other control in Resolve afterwards.
 - Letters are drawn one by one, left to right (section 3).
 - Textures, environment images and shaders are files: the user's own must exist on the computer that renders. Textures Textizo3D carries (`textures/...`) are always there.
@@ -1300,7 +1304,7 @@ TextizoFX (flat text) and Textizo3D work side by side in one composition, for ex
 
 4.8, 1.4 and 0 are each text's own values, and 0.3 is how far above the middle the flat text stands (minus for below). Write the value and the expression, as in the example, and `FitToFrame` 0 in every text, or it shrinks back as the camera comes closer.
 
-- **More than one TextizoFX text:** never join TextizoFX nodes with Merges: not two of them on one Merge, not a Merge of its own for each, also not with a 3D text between them. Up to TextizoFX 1.5.7 that fails to render on Windows. Connect what lies under a TextizoFX node (the other text, or the Merge with the 3D text) to its Source instead. Textizo3D nodes can meet in a Merge.
+- **More than one TextizoFX text:** never join TextizoFX nodes with Merges: not two of them on one Merge, not a Merge of its own for each, also not with a 3D text between them. Up to TextizoFX 1.5.7 that fails to render on Windows; 1.5.8 renders it, and the way below works in every version. Connect what lies under a TextizoFX node (the other text, or the Merge with the 3D text) to its Source instead. Textizo3D nodes can meet in a Merge.
 
 - **Each text only on its own frames:** `EnabledRegion = TimeRegion { { Start = 54, End = 119 } },` as the first line of a text node and of its Merge. Outside them Fusion skips both, which keeps a long song fast. The lowest text gets none: on a frame where everything is skipped there is no picture at all, and the render stops with an error.
 - **A push on a beat:** a key with the old value on the frame before the beat, the new value 2 to 5 frames later. Ease back before the next push, or come a little closer with each one until the big word.
@@ -1412,6 +1416,8 @@ comp.Paste(bmd.readstring(text))      # text: the whole file. comp.Paste(text) p
 comp.FindTool("MediaOut1").ConnectInput("Input", comp.FindTool("Merge1"))
 ```
 
+`bmd` is there in a script Resolve runs itself (its Console, Workspace > Scripts). Elsewhere, Resolve's own MCP server included, put `import DaVinciResolveScript as bmd` first. With that server, paste with its tool `run_script_unsafe` and a `timeout` of 120 or more: `run_script` can't open your file, and the usual 15 seconds can be shorter than the paste.
+
 To time a node that is already there, set all its keys at once:
 
 ```python
@@ -1430,3 +1436,145 @@ node.T3InSyncWords.GetConnectedOutput().GetTool().SetKeyFrames(keys, True)
 - `timeline.InsertFusionCompositionIntoTimeline()` moves what is already on the timeline back by the new clip's length, the song too. Put the Fusion clip in first, or check afterwards where the song starts.
 
 Look at a few frames before you say it is done: one inside each line's words, one with all lines, one after the last exit.
+
+## 21. Fly through the words (a camera flight for a song)
+
+The words of a song stand in a 3D space, and one camera flies from word to word on the beat, through the letters. The letters are plain metal in a dark hall with a glossy floor; all the colour comes from light. Every word waits in the dark and its light goes on exactly on its frame. This is what to use for a lyric video with "real 3D camera moves", "flying through text" or "words in space".
+
+`tools/textizo3d_flight.py` does the work: it takes the frame of every word and drum hit, places the words, plans the camera, the lights, the reflections, the focus and the motion blur, and writes the whole composition as one `.setting`. Don't work out camera keys yourself. It needs Python 3 and nothing else (the command is `python3` on a Mac). For a flight this section is all you need, together with the lines for scripts at the end of section 20. The tool is in the kit's `tools` folder (github.com/Clipizo/textizo3d_skill). If you have only this guide, or can't run Python, say so and offer a verse with one camera (section 20) instead.
+
+### 1. Write the song down
+
+Save it as `my-presets/<song>.json`. `fps` is the timeline's frame rate. Give every time as a **frame of the song** (its first frame is 0); `start` is the song frame the composition starts on, `end` the one it stops before.
+
+```json
+{
+ "fps": 30, "start": 0, "end": 570,
+ "kicks": [255, 270, 285, 300, 315, 330, 345, 360, 375, 390, 405, 420, 435, 480, 510], "claps": [84, 114, 144, 270, 300, 330, 360, 390, 420],
+ "title": "NIGHT DRIVE",
+ "lines": [
+  {"words": [["EMPTY", 83], ["ROAD", 95], ["WINDOWS", 112], ["DOWN", 130]], "mood": "dark", "big": false},
+  {"words": [["3", 195], ["2", 215], ["1", 235]], "each": true},
+  {"words": [["PAINT", 255], ["THE", 262], ["SKY", 268], ["RED", 279]], "look": "red"},
+  {"words": [["CLIMB", 346], ["TO", 353], ["THE", 358], ["TOP", 369]], "act": "tower"},
+  {"words": [["WAIT!", 435, "heavy"], ["FEEL", 452], ["THAT", 467]], "look": "ice", "act": "freeze"}
+ ]
+}
+```
+
+- **`lines`**: one phrase each. Split a long one where the singer breathes. Otherwise the tool splits it at the longest pause it finds, and that can be in the middle of a phrase.
+- **`words`**: every word that is sung, in order, with the frame it is sung on. For a word that must hit the beat that is where its vowel starts. The third value `"heavy"` makes a small word fat and bright, for a word that stands for itself ("WAIT!").
+- **`kicks`, `claps`** (or snares): the camera comes closer on every kick while it is with a line, and the lights of the hall jump on both. Leave out no kick, but add none that isn't there.
+- **`title`**: the song's name, alone in the dark until just before the first word. It needs about two seconds: start the composition early enough, or leave it out. It is made with TextizoFX when that is installed, otherwise with Textizo3D. For more control: `"title": {"text": "NIGHT DRIVE", "until": 65, "size": 0.8, "with": "Textizo3D"}` (`until` is the frame it is gone on).
+
+**Where the frames come from.** Measure them, with the drums and the voice as separate files (any stem splitter makes them):
+
+1. Line the separate files up with the song first. They can start a few hundredths of a second later.
+2. A kick is where the drums' low end (below 120 Hz) jumps up, a clap or snare where 2 to 9 kHz does. If both are equally loud up there, the ring tells them apart: 0.1 to 0.2 seconds after the hit a snare still sounds between 200 and 1000 Hz. A splitter can swallow a hit: if one is missing in a steady row, look for it in the song itself.
+3. A transcription says which words are sung and roughly when. It can be more than half a second early, and a whole second on the first word after a pause. It mishears words and leaves some out, so go by the real lyrics. The voice file can also have an "oh" or "yeah" in it that is not in the lyrics.
+4. A word's vowel starts where the voice jumps up between about 300 and 3000 Hz, close to its transcribed time. After an R, L, W, M or N the first jump is that consonant, and the vowel is the next one, about 0.15 seconds later. Where a drum covers it, take the beat next to it.
+5. Round to the nearest frame.
+
+Each line can have:
+
+| Field | What it does |
+|---|---|
+| `big` | The word that stands big at the end of the camera's flight: the last one unless you name another (`"SKY"`). `false`: none, all words are small. |
+| `each` | `true`: every word of the line is a big one of its own. For a countdown (the numbers are huge) or a chant. |
+| `mood` | `"dark"` for a quiet verse: thin white words in the dark. Left out: the lit hall. |
+| `look` | The light: `steel` (white, the default), `fire`, `gold`, `ice`, `dim`, `red`, `blue`, `green`, `violet`, or any colour as `"#RRGGBB"`. |
+| `act` | What the line does, see below. |
+| `exit` | How the camera leaves the big word: `hole` (through a letter: the default when one has a hole), `over` its top, or `beside` it. |
+| `scale` | The big word's size, 1 as planned. |
+
+| `act` | What happens | For words like |
+|---|---|---|
+| `tower` | The camera climbs along a tower of the same word. | higher, up, rise |
+| `fall` | The word drops from above and lands on its frame. | drop, fall, down |
+| `shatter` | The letters fly apart on the next drum hit. | break, pieces, crash |
+| `freeze` | The camera stands still while the line is sung, until the next kick. | stop, freeze, wait |
+| `sink` | The small words hang lower and lower, and the camera sinks past them to a floor below. | down, low, deep |
+
+`tower`, `fall` and `shatter` happen to the line's big word. A word that should fall or break needs to be that one, so give it a line of its own if it is not the last ("Drop! Here we go" becomes two lines).
+
+Let the look and the act follow what the line says, and leave most lines without an act: two or three in a chorus are enough. For the whole film, `font` sets the big words' font (`"Inter Black"`; `python tools/textizo3d_flight.py fonts` lists the ones that work), `size` the picture (`[1920, 1080]`; `[1080, 1920]` works too, but the timeline has to have the same size), `"hall": false` leaves out the pillars, `"grain": false` the film grain.
+
+### 2. Plan, read the report, build
+
+```
+python tools/textizo3d_flight.py plan  my-presets/song.json
+python tools/textizo3d_flight.py build my-presets/song.json my-presets/song.setting
+```
+
+The report names every word, where it stands in the picture on its frame and for how many frames it can be read. For a big word it also says on which kicks the camera comes closer and how it leaves ("through the O", "over it"). The line about the kicks counts what happens on them: the camera comes closer, a word lights up, or the camera is flying to the next line. It names the kicks on which the camera hardly moves; if there are many after the last word, let the film end earlier. The report marks what needs a look:
+
+- **short**: the camera leaves the word before it can be read. Sung very fast that is normal for an "a" or "the". For a word that matters, put it in a line of its own, or give the line `"big": false`.
+- **CUT** or **behind ...**: another word is in the way, or it stands outside the picture. Give the big word before it `"exit": "over"`, or a smaller `scale`.
+- **not measured in this font**: the tool knows the letters of A to Z with accents, digits and common signs. For others it guesses the width, so look at those words.
+- **the camera has only ... frames**: two lines follow each other too fast. Put them into one line, or set `"big": false` on the first.
+
+The other tool's `check` is made for single looks. On a flight it calls four texts too wide for the frame: those are the pillars, and they are meant to be.
+
+### 3. Paste it and look
+
+The Fusion clip must be as long as the film (the report's first number), and the node the tool names (`Title` or `Grain`) goes into MediaOut1. By hand: paste the file on the Fusion page. With scripts, make the clip first and put the song under it afterwards:
+
+```python
+timeline.SetMarkInOut(0, frames - 1)                 # the new clip gets this length
+clip = timeline.InsertFusionCompositionIntoTimeline()
+timeline.ClearMarkInOut()
+
+pool = project.GetMediaPool()
+song = pool.ImportMedia([song_path])[0]
+pool.AppendToTimeline([{"mediaPoolItem": song, "mediaType": 2, "trackIndex": 1,    # 2: only sound
+                        "startFrame": start, "endFrame": end,                      # the same two numbers as in the .json
+                        "recordFrame": clip.GetStart()}])
+```
+
+Cut the song in like this whenever `start` is not 0: laid under the film from its beginning, it would be late by `start` frames.
+
+Move the playhead onto the new clip, because the Fusion page opens the clip under it, and paste with the lines in section 20. Resolve doesn't answer while it pastes: about 10 seconds for the song above, 25 seconds for half a minute of fast singing. To replace an older flight, use a new clip, or delete all nodes but MediaOut1 first.
+
+Now look at real frames: every big word 3 frames after its own, and a few frames of two fly-throughs. From Resolve 21.2 a script gets them all in one picture within seconds:
+
+```python
+timeline.ExportThumbnails([{"frameOffset": f, "label": str(f)} for f in (198, 218, 238, 282, 372, 470)], {"outputType": "file", "filePath": path, "maxDimension": 1920})
+```
+
+`frameOffset` counts from the timeline's first frame. For a film that begins there, it is the song's frame minus `start`.
+
+Rendering takes about a second a frame, so about 20 minutes for half a minute of film: fast moves are drawn up to 40 times for smooth motion blur. `"blur_samples": 16` is quicker for a test. With a script:
+
+```python
+resolve.OpenPage("edit")                             # on the Fusion page Quick Export refuses
+project.RenderWithQuickExport("H.264 Master", {"TargetDir": folder, "CustomName": "song"})    # writes song.mov
+project.GetRenderWithQuickExportStatus()             # finished when its JobStatus is "Render Complete"
+```
+
+The second line only starts the render, which then runs on by itself. Ask for the status again every few minutes, in a new call each time: one call of Resolve's MCP server can't last longer than 600 seconds. To render only a few seconds of the film, mark them first with `timeline.SetMarkInOut(first, last)`. Leave `AddRenderJob()` alone: Resolve's own guide for scripts warns that it can crash Resolve.
+
+### 4. Change it
+
+- **By words:** change the line in the `.json`, build again and paste into a new clip. What was changed by hand in the old clip is lost with it.
+- **Only a colour or a light:** build into a second file, compare it with the first, and set only the values that differ on the nodes that are already in the timeline (keys with `SetKeyFrames`, as in section 20). That takes a second, not half a minute, and keeps the changes made by hand. A word's colour is on three nodes: the word, its `_mirror` and its `_floor`.
+- **By hand:** all camera keyframes are on the node `CAMERA`: `X`, `Y`, `Z` (the point it looks at), `Orbit`, `Tilt`, `Distance` and `Focus` (what is sharp). Every word follows. `HALL_LIGHTS` has the hall's light and its colour; the hall keeps a big word's colour until the next big word. Each word is one node with its name in capital letters; its light is on its Key, Fill and Environment.
+
+### 5. A whole song
+
+Build a song that is much longer than half a minute in parts. The time to paste grows a lot faster than the film: half a minute (340 nodes) takes about 25 seconds, but a song of 200 seconds in one piece (1,900 nodes) 9 minutes. A small part is also quicker to change.
+
+1. Keep the whole song in one `.json`. For each part, change only `start` and `end` and build it into its own file (`song-1.setting`, `song-2.setting`). The tool takes the lines, kicks and claps between the two and leaves out the rest. Only the first part has the title. All frames stay the song's, in the file and in the report.
+2. A part ends where the next one starts. Put that frame between two lines: a few frames before the first word of the next one, and at least 0.4 seconds after the last word of this one, better a whole second. Every part begins and ends in the dark, so the cut doesn't show. The best place is a pause, or just before a chorus.
+3. Make all the clips first, one after the other. A part from 480 to 954 gets `timeline.SetMarkInOut(480, 953)`; if the first part doesn't start at 0, take its `start` off both numbers. Put the song under them at the end, in one piece: from the first part's `start` to the last part's `end`, with `recordFrame` at the first clip.
+4. Paste each part into its own clip, with the playhead on that clip.
+
+### How it is made (for a flight of your own)
+
+- **The space:** Textizo3D's camera looks at the point (0, `T3CamTargetY`, 0). To let it fly, keep the camera's place on a Transform named `CAMERA` that is connected to nothing, with your own number controls, and move every word against it: `PositionX = 3-CAMERA.X`, `PositionY = 0.6-CAMERA.Y`, `PositionZ = -16-CAMERA.Z`, and `T3CamOrbit = CAMERA.Orbit`, `T3CamTilt = CAMERA.Tilt`, `T3CamDistance = CAMERA.Distance`. 3, 0.6 and -16 are then the word's place in the world. `FitToFrame` 0, `T3CamFov` 42.
+- **Landing on the beat:** a camera key on the word's frame and one when it leaves, soft in between. A flight of 16 units in about 14 frames feels fast and still clear. Never stop between two words.
+- **The metal:** `T3Metal` 1, `T3Roughness` 0.5, `T3Coat` 0, `T3Smudges` 0, a dark environment, no bloom. The fill light gives one big soft reflection: move `T3FillAngle` slowly and it runs across the letters. The key light stands behind the word (`T3KeyAngle` 140 or -140) and only draws the edges and the floor.
+- **Light on the beat:** keys on `T3FillIntensity`, `T3EnvIntensity` and `T3KeyIntensity`: 12% two frames before the word, 118% on its frame, 100% twelve frames later.
+- **The floor:** a second copy of the word upside down below the floor (`RotationX` 180, `PositionY` mirrored), added with a Merge whose Gain is 0 and Blend 0.36, softened with a Defocus. When the word's letters fly apart, fade this copy out within a few frames: a letter that falls through the floor would come up above it. The word's light on the floor is a third copy with only the key light, `T3FloorMode` 2 and `T3FloorGap` 0.
+- **Names:** the copies read the word's lights through expressions (`ROAD.T3FillIntensity`). An expression can't read a node called `Text`, `Number`, `Point`, `Image` or `Gradient`: the control stays at its default, and nothing tells you. Fusion also takes `Road` and `ROAD` for the same name, and a node called `in`, `for`, `end` or another word of the Lua language makes the whole file unreadable. So name nodes in capital letters, and use every name once.
+- **Focus:** a Defocus after each word whose size follows its distance from the camera's focus.
+- **Speed:** give every node an `EnabledRegion` for the frames it can be seen, except the background.

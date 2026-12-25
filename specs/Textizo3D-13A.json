@@ -42,7 +42,7 @@
     "T3CamFov": 36,
     "T3CamOrbit": -10,
     "T3CamTilt": -8,
-    "MotionBlur": true,
+    "ofxMotionBlur": true,
     "BlurQuality": 6,
     "T3KeyIntensity": 0.85,
     "KeyColor": [1.0, 0.92, 0.82],

@@ -1,6 +1,6 @@
 ---
 name: textizo3d-looks
-description: Makes ready-to-paste Textizo3D 3D text nodes (.setting files) for DaVinci Resolve's Fusion page from a plain description (for example "a chrome title", "gold text that blurs in letter by letter", "a neon sign", "glossy red letters that pop in"). It checks each node and saves it where the user wants, including Resolve's own Settings folder. Use it whenever the user asks for a Textizo3D title, 3D text look or 3D text animation, or for changes to one.
+description: Makes ready-to-paste Textizo3D 3D text nodes (.setting files) for DaVinci Resolve's Fusion page from a plain description (for example "a chrome title", "gold text that blurs in letter by letter", "a neon sign", "glossy red letters that pop in"). It checks each node and saves it where the user wants, including Resolve's own Settings folder. Also builds whole lyric videos: words in a 3D space with one camera flying through them on the beat. Use it whenever the user asks for a Textizo3D title, 3D text look, 3D text animation or lyric video, or for changes to one.
 ---
 
 # Textizo3D looks
@@ -9,7 +9,8 @@ You make looks for **Textizo3D**, a 3D text plugin for DaVinci Resolve. A look i
 
 ## Before you start
 
-- **Read `Textizo3D AI Guide.md` once per session: sections 1 to 13 and 17 to 20.** Don't read section 14 through (half of the guide): it is the list of every control, to search for a name or a word. The guide is the reference for:
+- **For a lyric video, or words in space with a flying camera, read only guide section 21 and the end of section 20** (the lines for scripts), and use `tools/textizo3d_flight.py`. The workflow below is for single looks.
+- **For everything else, read `Textizo3D AI Guide.md` once per session: sections 1 to 13 and 17 to 20.** Don't read section 14 through (half of the guide): it is the list of every control, to search for a name or a word. The guide is the reference for:
   - the text, fonts and what fits in the frame (section 3);
   - the animation rows and their timing (sections 4 to 6);
   - shape, material, camera, light, textures and shaders (sections 7 to 11);
@@ -30,7 +31,7 @@ You make looks for **Textizo3D**, a 3D text plugin for DaVinci Resolve. A look i
    - whether it goes over footage.
 
    Use the house style from guide section 12 unless the user wants something else.
-2. **Ask where to save** (once per session; remember the answer), unless the user already named a folder. Show the real paths from `python tools/textizo3d_preset.py where`. The options:
+2. **Ask where to save** (once per session; remember the answer), unless the user already named a folder or told you not to ask (then save in `my-presets/`). Show the real paths from `python tools/textizo3d_preset.py where`. The options:
    1. **Resolve's Settings folder** (recommended). Looks there appear in a Textizo3D node's right-click **Settings** menu, and **Settings > Load…** opens that folder.
       - Windows: `%APPDATA%\Blackmagic Design\DaVinci Resolve\Support\Fusion\Settings`
       - Mac: `~/Library/Application Support/Blackmagic Design/DaVinci Resolve/Fusion/Settings`
@@ -87,7 +88,7 @@ For a chat answer (no files), `build --compact` writes only what differs from Te
     "T3Roughness": 0.15,
     "T3FloorMode": "Shadow Only",
     "FaceTexture": "textures/<file>",
-    "MotionBlur": true
+    "ofxMotionBlur": true
   },
   "in": {
     "blur":    {"by": "letters", "order": "left_to_right", "start": 0, "end": 14, "stagger": 60, "from": 0.1, "to": 0, "ease": "out_cubic"},
@@ -108,7 +109,7 @@ For a chat answer (no files), `build --compact` writes only what differs from Te
 - `inputs`: any input of guide section 14 by its ID: numbers, `true`/`false` for checkboxes, a dropdown's number or its option's name (`"Shadow Only"`, `"Out Back"`), text in quotes. A colour is its ID without Red/Green/Blue (`"FaceColor"`) with `"#RRGGBB"` or `[r, g, b]` from 0 to 1; the single channels (`"FaceColorRed"`) work too. Only IDs whose `role` is `public` in `reference/inputs.json`.
 - `in`, `out`: the animation rows (below).
 - `keys`: the viewer's keyframes of the whole text (guide section 6, "Viewer keyframes"): a list like `[{"frame": 0, "position": [-3, 0, 0], "ease": "out_back"}, {"frame": 18, "position": [0, 0, 0]}]`, each with `frame` (from the clip's first frame) and any of `position` (`[x, y, z]`), `size`, `rotation` (`[x, y, z]` degrees) and `ease` (a row ease's name, `hold`, or `"cubic-bezier(x1, y1, x2, y2)"` for a curve of your own); fields left out keep the node's values. `keys_base` is rarely needed (the guide says when).
-- `words_at`: words timed to speech or music: the frame each word starts on, one whole number per word (`[10, 22, 34]`), counted from the clip's first frame. The tool turns Sync to Speech on and writes the keys as a second node (guide section 4). The In rows then play for each word from its frame: give them a short window for one word, leave `MotionBlur` off, and use no `opacity` row for words that must hit a beat. For a song, write one spec per line, then put the built nodes into one composition (guide section 20).
+- `words_at`: words timed to speech or music: the frame each word starts on, one whole number per word (`[10, 22, 34]`), counted from the clip's first frame. The tool turns Sync to Speech on and writes the keys as a second node (guide section 4). The In rows then play for each word from its frame: give them a short window for one word, leave `ofxMotionBlur` off, and use no `opacity` row for words that must hit a beat. For a song, write one spec per line, then put the built nodes into one composition (guide section 20).
 - `frames`: the clip length, used by the check (the same as `--frames`). `aspect`: the frame's width / height for the fit estimate (0.5625 for 9:16). `notes`: ignored; use it for your own comments.
 
 **Rows** (the keys of `in` and `out`): `opacity`, `blur`, `position`, `size`, `tracking`, `rotation`, `explosion`. Each row you list is turned on (write `"on": false` to turn off a row a look has). Fields:
@@ -125,6 +126,10 @@ Fields you leave out keep the look's (or the default) value.
 ## Other commands
 
 ```
+python tools/textizo3d_flight.py example                                       a small song to start from (guide section 21)
+python tools/textizo3d_flight.py plan  "my-presets/<song>.json"
+python tools/textizo3d_flight.py build "my-presets/<song>.json" "my-presets/<song>.setting" [--overwrite]
+python tools/textizo3d_flight.py fonts
 python tools/textizo3d_preset.py build "<spec.json>" ["<out.setting>"] [--frames N] [--compact] [--overwrite]
 python tools/textizo3d_preset.py check "<file.setting>" [--frames N] [--aspect 0.5625]
 python tools/textizo3d_preset.py to-spec "<file.setting>" [out.json]
@@ -135,7 +140,7 @@ python tools/textizo3d_preset.py where
 python tools/textizo3d_preset.py next-name --to resolve [--variant 7]
 ```
 
-`build` with an output path outside `my-presets/` refuses to replace an existing file unless you pass `--overwrite`.
+Both tools' `build` with an output path outside `my-presets/` refuses to replace an existing file unless you pass `--overwrite`.
 
 ## Textures and shaders
 

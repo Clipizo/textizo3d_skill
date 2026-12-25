@@ -1,6 +1,6 @@
 # Textizo3D AI Kit
 
-Let your AI make **Textizo3D** looks: 3D text for DaVinci Resolve's Fusion page, ready to paste. Describe what you want in plain words, for example *"a chrome title that blurs in"*, *"gold 'LEVEL UP' seen from below"* or *"a glowing neon sign"*. The AI writes the node, checks it, and saves it where you want.
+Let your AI make **Textizo3D** looks: 3D text for DaVinci Resolve's Fusion page, ready to paste. Describe what you want in plain words, for example *"a chrome title that blurs in"*, *"gold 'LEVEL UP' seen from below"*, *"a glowing neon sign"* or *"a lyric video where the camera flies through the words"*. The AI writes the node, checks it, and saves it where you want.
 
 This kit is made for Textizo3D (Clipizo); `reference/inputs.json` names the version it was built from. Textizo3D must be installed.
 
@@ -46,6 +46,7 @@ Resolve's Settings folder is in these places:
 | `presets/` | Textizo3D's ready looks (the Look menu's), each as a node with every value written out. |
 | `specs/` | The same looks as short, editable descriptions. |
 | `tools/textizo3d_preset.py` | Builds, checks and installs looks. Needs Python 3 and nothing else. |
+| `tools/textizo3d_flight.py` | Builds a lyric video: words in a 3D space, and one camera that flies through them on the beat (guide section 21). `reference/flight-letters.json`: the letters' sizes it needs. |
 | `reference/inputs.json` | The list of Textizo3D's controls, fonts and textures, which the checker uses. `reference/fusion-layout.setting`: the node's Fusion page tabs. |
 | `my-presets/` | Where the agent keeps your looks while it works on them. |
 
