@@ -138,7 +138,7 @@ The order of the inputs does not matter.
 - **Vazirmatn**: Thin, ExtraLight, Light, Regular, Medium, SemiBold, Bold, ExtraBold, Black
 <!-- /fonts -->
 
-**Letters.** Latin, Cyrillic, Greek and other scripts whose letters stand alone work. Since 1.0.1, Arabic, Persian, Kurdish and Hebrew run right to left with their letters joined (numbers and Latin words inside them stay left to right), and a letter the font lacks is borrowed from a font that has it (Segoe UI, Tahoma or Arial on Windows, Geeza Pro on the Mac); Vazirmatn, one of the bundled fonts, has Arabic and Persian itself. Vowel marks sit roughly over their letters. Scripts that need more shaping (Hindi and the other Indic scripts) don't draw correctly. The In and Out rows count letters in reading order, so right-to-left text animates from the right.
+**Letters.** Latin, Cyrillic, Greek and other scripts whose letters stand alone work. Since 1.0.1, Arabic, Persian, Kurdish and Hebrew run right to left with their letters joined (numbers and Latin words inside them stay left to right), and a letter the font lacks is borrowed from a font that has it (Segoe UI, Tahoma or Arial on Windows, Geeza Pro on the Mac); Vazirmatn, one of the bundled fonts, has Arabic and Persian itself. Since 1.5.7 that goes for signs too (★ ✓ ♥). Emoji are plain shapes in the text's own material on Windows and empty boxes on a Mac: leave them out, unless the person asks for one and works on Windows. Vowel marks sit roughly over their letters. Scripts that need more shaping (Hindi and the other Indic scripts) don't draw correctly; TextizoFX, for flat text, joins them since its 1.5.9. The In and Out rows count letters in reading order, so right-to-left text animates from the right.
 
 **Will it fit?** With the default camera, a 16:9 frame is about 4.6 units wide where the text stands. The text's width is about Size × Tracking × the sum of its letters' widths. A capital takes, at Size 1: Anton or Bebas Neue 0.33, Oswald 0.38, Impact 0.44, Bangers 0.43, Kanit 0.45, Poppins 0.51, Barlow 0.52, Arial Black 0.56, Roboto 0.57, Inter 0.59, Luckiest Guy 0.61, Montserrat or Rubik 0.63, Archivo Black 0.72 (small letters about 15% less, but as much in Anton, Bebas Neue, Bangers, Luckiest Guy and Impact). The camera looks from the side (`T3CamOrbit` -18), so the nearer end looks bigger: keep the line under about 85% of the width. In short, at Size 1 with the default camera:
 
@@ -1409,7 +1409,8 @@ Three flat words on frames 0, 18 and 36, a big one on frame 54, and a camera tha
 **If you can run scripts in Resolve** (Python; `comp` is the composition, open on the Fusion page):
 
 ```python
-from collections import OrderedDict   # readstring needs this name in your script
+import builtins, collections
+builtins.OrderedDict = collections.OrderedDict   # readstring needs this name, also when your code is an imported module
 resolve.OpenPage("fusion")            # on the Edit page Paste does nothing
 comp.CurrentFrame.FlowView.Select()   # nothing selected: else the selected node goes into the first pasted one's Source
 comp.Paste(bmd.readstring(text))      # text: the whole file. comp.Paste(text) pastes nothing
@@ -1497,7 +1498,7 @@ Each line can have:
 
 `tower`, `fall` and `shatter` happen to the line's big word. A word that should fall or break needs to be that one, so give it a line of its own if it is not the last ("Drop! Here we go" becomes two lines).
 
-Let the look and the act follow what the line says, and leave most lines without an act: two or three in a chorus are enough. For the whole film, `font` sets the big words' font (`"Inter Black"`; `python tools/textizo3d_flight.py fonts` lists the ones that work), `size` the picture (`[1920, 1080]`; `[1080, 1920]` works too, but the timeline has to have the same size), `"hall": false` leaves out the pillars, `"grain": false` the film grain.
+Let the look and the act follow what the line says, and leave most lines without an act: two or three in a chorus are enough. For the whole film, `font` sets the big words' font (`"Inter Black"`; `python tools/textizo3d_flight.py fonts` lists the ones that work), `size` the picture (`[1920, 1080]`; `[1080, 1920]` and `[3840, 2160]` work too, but in a project of that size: in a timeline with a size of its own Resolve still gives a Fusion clip the project's size, and a landscape film in a vertical project came out as a strip in the middle), `"hall": false` leaves out the pillars, `"grain": false` the film grain.
 
 ### 2. Plan, read the report, build
 

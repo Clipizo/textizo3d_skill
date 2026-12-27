@@ -294,6 +294,7 @@ class Word:
             end=None,
             rest=0.0,
             off=None,
+            pool=None,
             dim=0.12,
             fill=None,
             key=0.0,
@@ -322,23 +323,23 @@ class Word:
 
     def lights(self):
         """its light as straight lines: out of the dark, fully on at its own frame (a little too bright), steady, down to
-        `rest` when `end` is given, and out for good when `off` is"""
+        `rest` when `end` is given, and out for good when `off` is (its light on the floor when `pool` is)"""
         fi = LOOKS[self.look][2] if self.fill is None else self.fill
 
-        def ks(before, value, over):
+        def ks(before, value, over, off=self.off):
             k = [(self.show, 0), (self.at - 2, before), (self.at, value * over), (self.at + 12, value)]
             if self.end is not None:
                 still = 1 if self.end >= self.at + 12 else over + (1 - over) * (self.end - self.at) / 12
                 k = [q for q in k if q[0] < self.end] + [(self.end, value * still), (self.end + 6, value * self.rest)]
-            if self.off is not None:
-                k = [q for q in k if q[0] < self.off] + [(self.off, line(k, self.off)), (self.off + 6, 0)]
+            if off is not None:
+                k = [q for q in k if q[0] < off] + [(off, line(k, off)), (off + 6, 0)]
             return k
 
         return {
             "Fill": ks(fi * self.dim, fi, 1.18),
             "Env": ks(0.34, 1, 1),
             "Key": ks(self.key * self.rim, self.key, 1.2),
-            "Floor": ks(self.sk * self.rim, self.sk, 1.2),
+            "Floor": ks(self.sk * self.rim, self.sk, 1.2, self.off if self.pool is None else self.pool),
         }
 
 
@@ -637,7 +638,7 @@ class Flight:
             go, z = self.keys["Z"][-1]
             z -= 1.2 * min(1, (end - go) / (10 * K))
             self.look(end, X=0, Y=self.keys["Y"][-1][1], Z=z, Orbit=0, Tilt=0, Distance=3.6, Focus=4.6)
-            self.hall += [(end - round(14 * K), 0.05, light, 0), (end - round(3 * K), 0, light, 0)]
+            self.hall += [(end - round(14 * K), 0.05, light, 0), (end - max(3, round(3 * K)), 0, light, 0)]
 
     def step(self, a, go):
         """small words: the camera's way from their first word to where it leaves, in steps that start on the kicks"""
@@ -873,6 +874,8 @@ class Flight:
         if look == "gold" and not dark:
             metal["SideColor"] = (0.62, 0.40, 0.17)
         out = round(max(B + 4, min(stop + 2, self.frames - 7))) if final and not hole else None  # dark at the end
+        # the camera is through the last word, but the word's light on the floor would stay in the picture
+        pool = round(min(stop + 9 * K, self.frames - 7)) if final and hole else None
         half = (leave - B) * 0.5
         sw = [(B - 4, -1.2), (B + min(7, half * 0.9), -0.72), (B + half, -0.3), (leave, 0.45), (leave + 10, 1.0)]
         sw = [(f, v * -sg) for f, v in sw if f <= leave + 10]
@@ -930,6 +933,7 @@ class Flight:
                 last=(burst + round(27 * K)) if burst else None,
                 fill=0.42 if dark else None,
                 end=out,
+                pool=pool,
             )
         )
         if act == "sink" or look == "dim":
@@ -947,7 +951,7 @@ class Flight:
         else:
             self.hall += [
                 (round(min(stop, self.frames - 9 * K)), 0.10, look, 0.30),
-                (round(min(stop + 9 * K, self.frames - 2)), 0, look, 0),
+                (round(min(stop + 9 * K, self.frames - 4)), 0, look, 0),  # (black on the last frame)
             ]
         self.at_z, self.at_x, self.half, self.left = z, X0, w1 * S / 2, stay
         st["exit_"] = how
@@ -1005,13 +1009,19 @@ class Flight:
                     c = self.cam(at)
                     if need < span:  # the camera has come closer, and the word before this one has grown
                         edge = max((p[0] for p in (self.project(c, p) for p in w.corners()) if p[0]), default=0)
-                        left = max(left, min(edge + 0.5 * gap * k, 0.95 - need))
+                        left = max(left, min(edge + 0.85 * gap * k, 0.95 - need))
                     sx = left + wd / 2
                     left += wd + gap * k + more
                     need -= wd + gap * k + more
                     q = idx / max(1, n - 1)
                     d = 4.1 + 0.7 * q if not dark else 4.4 + 0.35 * idx + 0.3 * r
                     turn = (12 - 24 * sx) if n > 1 else 6 * (1 if sx < 0.5 else -1)
+                    if n == 1:  # a long word on its own: whole for half a second, while the camera comes closer and drifts
+                        p, late = self.ray(c, sx, 0.5, d), self.cam(min(go, at + round(15 * K)))
+                        drift = self.project(late, p)[0] - 0.5
+                        free = (0.46 - abs(drift)) * depth(late, p) / depth(c, p)
+                        wd = min(wd, 0.45 + free)
+                        sx += math.copysign(1, drift) * min(0, free - wd / 2)
                     size = wd * self.wide(d) / (rr - l)
                     kw = dict(
                         look=look, show=show, dim=0.14, fill=0.36, angle=12 - 16 * sx, metal=THIN if g == 1 else STEEL
@@ -1828,9 +1838,9 @@ def write(F, path):
 
 
 def main(a):
-    for stream in (sys.stdout, sys.stderr):  # (a console without these letters shows a question mark)
+    for stream in (sys.stdout, sys.stderr):  # words in every alphabet
         try:
-            stream.reconfigure(errors="replace")
+            stream.reconfigure(encoding="utf-8", errors="replace")
         except (AttributeError, ValueError):
             pass
     replace = "--overwrite" in a

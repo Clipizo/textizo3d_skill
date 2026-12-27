@@ -1,9 +1,9 @@
 {
  "product": "Textizo3D",
- "version": "1.5.5",
+ "version": "1.5.7",
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
- "generated": "2026-12-24",
+ "generated": "2026-12-27",
  "parameters": "t3_params_gen.h 1074c27d0c83",
  "pages": [
   "Text",
@@ -7125,6 +7125,7 @@
  },
  "own": [
   "inspector_page",
+  "MenusOn",
   "FaceTextureBrowse",
   "SideTextureBrowse",
   "FaceShaderBrowse",
@@ -7254,7 +7255,8 @@
   "T3GrpFxShine",
   "T3GrpFxSparkles",
   "T3GrpFxGlitch",
-  "T3GrpFxDust"
+  "T3GrpFxDust",
+  "MenusOnToo"
  ],
  "viewer_keys": {
   "input": "ViewerKeys",
