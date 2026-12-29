@@ -1080,15 +1080,18 @@ class Flight:
         end = self.frames - 1
         self.span(self.words, end)
         # a small word that still stands in front of a later one, a big one or one of the next line: dark, and gone when
-        # that one lights up
+        # that one lights up. One the camera flies past just then fills the picture for a frame or two, a white flash: gone
+        # the frame before
         for b in self.words:
             for v in self.words:
-                if v.big or v.at >= b.at or not v.r or v.r[1] <= b.at or (not b.big and v.stop == b.stop):
+                if v.big or v.at >= b.at or not v.r or v.r[1] < b.at - 2 or (not b.big and v.stop == b.stop):
                     continue
-                if max(self.over(v, b, f) for f in (b.at + 2, b.at + round(8 * self.k))) <= 0.12:
+                late = b.at + round(8 * self.k)
+                gone = next((f for f in (b.at - 2, b.at - 1) if self.over(v, b, f) > 0.5), b.at)
+                if gone == b.at and all(self.over(v, b, f) <= (0.12 if f in (b.at + 2, late) else 0.3) for f in range(b.at, late + 1)):
                     continue
-                v.last = b.at - 1
-                v.end = min(v.end if v.end is not None else 10**6, max(v.at + 2, b.at - round(6 * self.k)))
+                v.last = min(v.last if v.last is not None else 10**6, gone - 1)
+                v.end = min(v.end if v.end is not None else 10**6, max(v.at + 2, gone - round(6 * self.k)))
                 v.rest = 0.0
                 self.span([v], end)
 
@@ -1132,9 +1135,16 @@ class Flight:
     def frame_of(self, w, f):
         """a word's place in the picture on frame f: left, right, top, bottom, nearest, farthest; None when it is
         behind the camera"""
-        ps = [self.project(self.cam(f), p) for p in w.corners()]
+        c, corners = self.cam(f), w.corners()
+        ps = [self.project(c, p) for p in corners]
         if max(p[2] for p in ps) < 0.2:
             return None
+        # one end has passed the camera: the word reaches as far as the lens, so its edges are cut there
+        for i, j in ((0, 2), (1, 3)):
+            a, b = ps[i][2], ps[j][2]
+            if (a > 0.05) != (b > 0.05):
+                k = (0.051 - a) / (b - a)
+                ps.append(self.project(c, [q + (r - q) * k for q, r in zip(corners[i], corners[j])]))
         ps = [p for p in ps if p[2] > 0.05]
         return (
             min(p[0] for p in ps),
@@ -1159,8 +1169,8 @@ class Flight:
         )
 
     def covered(self, w):
-        """what stands in front of a word three frames after its own: (name, part of the word)"""
-        worst = max(((self.over(v, w, w.at + 2), v.name) for v in self.words if v is not w), default=(0, None))
+        """what stands in front of a word from its own frame to the third: (name, part of the word)"""
+        worst = max(((self.over(v, w, f), v.name) for v in self.words if v is not w for f in range(w.at, w.at + 3)), default=(0, None))
         return worst[1], worst[0]
 
     def scrapes(self):
@@ -1288,6 +1298,85 @@ def lit(v):
     return '"%s"' % v.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") if isinstance(v, str) else num(v)
 
 
+# The plugins' pages as tabs in the Inspector, under the logo. A node added by hand gets them from Fusion, a pasted one has to
+# bring them, or it shows a Page menu instead. (Without a label above them, Fusion puts the tabs last.)
+PAGES = {
+    P3: ("Text", "In", "Out", "Effects", "Material", "Camera", "Light", "Textures"),
+    P2: ("Text", "Shading", "In", "Out", "Motion Blur", "Effects"),
+}
+LOGO = (
+    "iVBORw0KGgoAAAANSUhEUgAAAlgAAADICAMAAAADQW+EAAADAFBMVEUeHh7///+//wAv/ir8c/wSIBL9Mf0eEx5WVlbb+9shjiGQjJAQEBD4BPhE/EFC"
+    "Gjys9qwwMC+4JQIX+BcfVx8cxhwlHyTICcgeMR5rFmv25Pb5rPmWEZZm/GYeHh4YHRkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADhKd/dAAALoUlEQVR42u2dC3PiuBJGzYDjQB4wG3B4Tfn//8srmcTYUkuWiOzxXJ9TtVu1CxgHfW61Wt2t"
+    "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"
+)
+
+
+def page_tabs(kind):
+    shown = 'ICS_ControlPage = "Controls", ICD_Width = 1, INP_External = false,'
+    return (
+        """UserControls = ordered() {
+	ClipizoLogo = {
+		LINKS_Name = "<center><img width='300' src='data:image/png;base64,%s'></center>",
+		LINKID_DataType = "Number", INPID_InputControl = "LabelControl", LBLC_MultiLine = true, LBLC_DropDownButton = false,
+		%s INP_Passive = true, IC_NoLabel = true, IC_NoReset = true, LINKID_AddBeforeID = "inspector_page",
+	},
+	inspector_page = {
+%s
+		LINKS_Name = "Page", LINKID_DataType = "Number", INPID_InputControl = "MultiButtonControl",
+		%s INP_DoNotifyChanged = true, IC_NoLabel = true, IC_NoReset = true, IC_Visible = true,
+		MBTNC_Type = "MX", MBTNC_Style = "TabButton", MBTNC_ForceButtons = false, MBTNC_ShowBasicButton = true,
+		MBTNC_ShowName = true, MBTNC_StretchToFit = true, MBTNC_ButtonHeight = 28, LINKID_AddAfterID = "ClipizoLogo",
+	},
+	PagesEnd = {
+		INPID_InputControl = "SeparatorControl", LINKID_DataType = "Number",
+		%s INP_Passive = true, LINKID_AddAfterID = "inspector_page",
+	},
+},"""
+        % (LOGO, shown, "\n".join('\t\t{ MBTNC_AddButton = "%s", MBTNCD_ButtonWidth = 0.25 },' % page for page in PAGES[kind]), shown, shown)
+    )
+
+
 class Comp:
     def __init__(self):
         self.t = []
@@ -1343,6 +1432,8 @@ class Comp:
                 for c, (lo, hi, d) in controls.items()
             ]
             L.append("\t\t\t},")
+        elif kind in PAGES:
+            L += ["\t\t\t" + line for line in page_tabs(kind).split("\n")]
         L.append("\t\t},")
         self.t.append("\n".join(L))
 

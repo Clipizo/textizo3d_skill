@@ -1,9 +1,9 @@
 {
  "product": "Textizo3D",
- "version": "1.5.7",
+ "version": "1.5.10",
  "tool": "ofx.com.clipizo.textizo3dfx",
  "node": "Textizo3D1",
- "generated": "2026-12-27",
+ "generated": "2026-12-29",
  "parameters": "t3_params_gen.h 1074c27d0c83",
  "pages": [
   "Text",
