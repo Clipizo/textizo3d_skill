@@ -1440,7 +1440,7 @@ Look at a few frames before you say it is done: one inside each line's words, on
 
 ## 21. Fly through the words (a camera flight for a song)
 
-The words of a song stand in a 3D space, and one camera flies from word to word on the beat, through the letters. The letters are plain metal in a dark hall with a glossy floor; all the colour comes from light. Every word waits in the dark and its light goes on exactly on its frame. This is what to use for a lyric video with "real 3D camera moves", "flying through text" or "words in space".
+The words of a song stand in a 3D space, and one camera flies from word to word on the beat, through the letters. The letters are plain metal in a dark hall with a glossy floor; all the colour comes from light. Every word waits in the dark and its light goes on exactly on its frame. With a picture of another look (plaster, plastic, paper, gold), the same flight takes that look (6 below). This is what to use for a lyric video with "real 3D camera moves", "flying through text" or "words in space".
 
 `tools/textizo3d_flight.py` does the work: it takes the frame of every word and drum hit, places the words, plans the camera, the lights, the reflections, the focus and the motion blur, and writes the whole composition as one `.setting`. Don't work out camera keys yourself. It needs Python 3 and nothing else (the command is `python3` on a Mac). For a flight this section is all you need, together with the lines for scripts at the end of section 20. The tool is in the kit's `tools` folder (github.com/Clipizo/textizo3d_skill). If you have only this guide, or can't run Python, say so and offer a verse with one camera (section 20) instead.
 
@@ -1498,7 +1498,7 @@ Each line can have:
 
 `tower`, `fall` and `shatter` happen to the line's big word. A word that should fall or break needs to be that one, so give it a line of its own if it is not the last ("Drop! Here we go" becomes two lines).
 
-Let the look and the act follow what the line says, and leave most lines without an act: two or three in a chorus are enough. For the whole film, `font` sets the big words' font (`"Inter Black"`; `python tools/textizo3d_flight.py fonts` lists the ones that work), `size` the picture (`[1920, 1080]`; `[1080, 1920]` and `[3840, 2160]` work too, but in a project of that size: in a timeline with a size of its own Resolve still gives a Fusion clip the project's size, and a landscape film in a vertical project came out as a strip in the middle), `"hall": false` leaves out the pillars, `"grain": false` the film grain.
+Let the look and the act follow what the line says, and leave most lines without an act: two or three in a chorus are enough. For the whole film, `font` sets the big words' font (`"Inter Black"`; `python tools/textizo3d_flight.py fonts` lists the ones that work), `size` the picture (`[1920, 1080]`; `[1080, 1920]` and `[3840, 2160]` work too, but in a project of that size: in a timeline with a size of its own Resolve still gives a Fusion clip the project's size, and a landscape film in a vertical project came out as a strip in the middle), `"hall": false` leaves out the pillars, `"grain": false` the film grain. `world` gives the whole film the look of a picture (6 below).
 
 ### 2. Plan, read the report, build
 
@@ -1568,6 +1568,35 @@ Build a song that is much longer than half a minute in parts. The time to paste 
 2. A part ends where the next one starts. Put that frame between two lines: a few frames before the first word of the next one, and at least 0.4 seconds after the last word of this one, better a whole second. Every part begins and ends in the dark, so the cut doesn't show. The best place is a pause, or just before a chorus.
 3. Make all the clips first, one after the other. A part from 480 to 954 gets `timeline.SetMarkInOut(480, 953)`; if the first part doesn't start at 0, take its `start` off both numbers. Put the song under them at the end, in one piece: from the first part's `start` to the last part's `end`, with `recordFrame` at the first clip.
 4. Paste each part into its own clip, with the playhead on that clip.
+
+### 6. Another look (from a picture)
+
+When the person wants the film to look like a picture (plaster letters on a wall, plastic on a white floor, black paper, gold), add the field `"world"` next to `"title"`. The words, their frames and the camera's flight stay the same. The room, the letters and the light become the picture's, with real shadows:
+
+```json
+"font": "Inter Black",
+"world": {"background": "#D09E74", "letters": "#EEE6DA", "material": "matte", "light": "warm hard left", "ground": "wall"}
+```
+
+| Key | What it says | Left out |
+|---|---|---|
+| `background` | The room's colour. Two colours, `["#3E8FD8", "#F2F3F5"]`, are a wall and a floor. | It is needed. |
+| `letters` | The colour of the letters' fronts. | It is needed. |
+| `sides` | The colour of their sides where the light falls on them, if it is another one. The tool shades them by itself. | Like the fronts. |
+| `material` | `matte` (plaster, paper, clay), `glossy` (plastic, lacquer) or `metal` (gold, chrome). | `matte` |
+| `light` | One word or more: `warm` or `cool`; `hard` (sharp) or `soft` (blurred) shadows; the side the light comes from, `left` or `right`. | White, in between, from the left. |
+| `ground` | Where the shadows fall: on a `wall` close behind the words, on the `floor` they stand on, or on a floor that also mirrors them (`mirror`). `none`: no shadows. | `wall` |
+| `waiting` | The colour of a word before it is sung. | The background's (with two, the wall's): it waits like a relief in the wall. |
+| `pillars` | `true` or a colour: the hall's two rows of pillars. | None. |
+
+1. **Read the picture:** material, background, where the light comes from, how hard the shadows are and what they fall on, what kind of font. Measure the colours instead of guessing them, in the middle of a big letter's front and on the plain background, away from shadows and highlights (`Image.open(path).convert("RGB").getpixel((x, y))` if Pillow is installed). In a picture without letters, take the main colour for the background and the strongest other one for the letters.
+2. **Write the field** and choose the nearest `font`. Leave `look` off the lines: here it only paints that line's big word in another colour. `mood`, `act`, `big` and the rest work as before. The title is drawn in the picture's letters too, always with Textizo3D.
+3. **Build, paste and compare** real frames with the picture: background, letters, sides, the shadows' direction and edges, the weight of the font. Correct the field and look again. Two rounds are normal.
+4. **Can everything be read?** If the small words are too thin for the background, give `"small_font"` the same name as `"font"`. When a sung word hardly differs from a waiting one, the report says so: make one of the two colours darker or lighter, even if the picture has it otherwise.
+
+In such a film, the parts of a long song begin and end in an empty room instead of the dark. A word has no `_floor` node, and a `_mirror` only with `"ground": "mirror"`. Its colour is on curves that go from the waiting colour to its own (`RED_FaceRed`, `RED_SideRed` and so on), so for another colour change the field and build again. `HALL_LIGHTS` is there only with pillars. Leave the nodes that end in `_shadow` alone.
+
+Neon, glass, wood and other textures, smoke or a photo behind the letters have no key. Build the nearest look with the field first, then set the material on the words' nodes yourself (sections 1 to 19), and on the nodes that end in `_mirror`. Tell the person what the film doesn't have from their picture.
 
 ### How it is made (for a flight of your own)
 

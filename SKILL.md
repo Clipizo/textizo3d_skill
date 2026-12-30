@@ -9,7 +9,7 @@ You make looks for **Textizo3D**, a 3D text plugin for DaVinci Resolve. A look i
 
 ## Before you start
 
-- **For a lyric video, or words in space with a flying camera, read only guide section 21 and the end of section 20** (the lines for scripts), and use `tools/textizo3d_flight.py`. The workflow below is for single looks.
+- **For a lyric video, or words in space with a flying camera, read only guide section 21 and the end of section 20** (the lines for scripts), and use `tools/textizo3d_flight.py`. When it should look like a picture the user has, that is point 6 of section 21. The workflow below is for single looks.
 - **For everything else, read `Textizo3D AI Guide.md` once per session: sections 1 to 13 and 17 to 20.** Don't read section 14 through (half of the guide): it is the list of every control, to search for a name or a word. The guide is the reference for:
   - the text, fonts and what fits in the frame (section 3);
   - the animation rows and their timing (sections 4 to 6);

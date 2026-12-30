@@ -7,10 +7,10 @@ Fusion composition with Textizo3D. Python's standard library only.
     python textizo3d_flight.py build song.json song.setting   the same, and writes the composition
     python textizo3d_flight.py fonts                          the fonts that work
 
-The guide's section "Fly through the words" explains song.json. Copy the .setting's text and paste it on the Fusion page,
-then connect the node the tool names to MediaOut1. All camera keyframes are on one node, CAMERA; the hall's light
-is on HALL_LIGHTS; every word reads both through expressions. A .setting that is there already is replaced in my-presets;
-elsewhere only with --overwrite."""
+The guide's section "Fly through the words" explains song.json. Its field "world" gives the film the look of a picture.
+Copy the .setting's text and paste it on the Fusion page, then connect the node the tool names to MediaOut1. All camera
+keyframes are on one node, CAMERA; the hall's light is on HALL_LIGHTS; every word reads both through expressions. A
+.setting that is there already is replaced in my-presets; elsewhere only with --overwrite."""
 
 import bisect, json, math, os, re, sys, unicodedata
 
@@ -92,8 +92,69 @@ def own_look(c):
     return mix(0.12, 1), mix(0.04, 1), 0.36, mix(0.35, 1), mix(0.80, 1)
 
 
+# "world" in the song file: the look of a picture instead of metal in a dark hall
+MATERIALS = {
+    "matte": {"T3Metal": 0, "T3Roughness": 1, "T3Specular": 0, "T3Coat": 0, "T3EnvIntensity": 0},
+    "glossy": {"T3Metal": 0, "T3Roughness": 0.35, "T3Specular": 1, "T3Coat": 1, "T3EnvIntensity": 1},
+    "metal": {"T3Metal": 1, "T3Roughness": 0.28, "T3Specular": 1, "T3Coat": 0, "T3EnvIntensity": 1.3},
+}
+LIGHTS = ("warm", "cool", "hard", "soft", "left", "right")
+GROUNDS = ("wall", "floor", "mirror", "none")
+# a line's look there: the colour of its big word
+PAINT = {
+    "fire": "#F0561F",
+    "gold": "#E8A92F",
+    "ice": "#9CCBEE",
+    "red": "#DC2F2A",
+    "blue": "#2A5CDB",
+    "green": "#2F9E4C",
+    "violet": "#7F47D6",
+}
+
+
+def rgb(c):
+    return tuple(int(c[i : i + 2], 16) / 255 for i in (1, 3, 5))
+
+
+def between(a, b, t):
+    return tuple(max(0, min(1, u + (v - u) * t)) for u, v in zip(a, b))
+
+
+class World:
+    """the room, the letters and the light of a picture"""
+
+    def __init__(self, w):
+        back, light = w["background"], str(w.get("light") or "").lower()
+        self.back = [rgb(q) for q in ([back] if isinstance(back, str) else back)]
+        self.wall, self.ground = self.back[0], w.get("ground", "wall")
+        self.face = rgb(w["letters"])
+        self.side = rgb(w["sides"]) if w.get("sides") else None
+        self.tint = between((1, 1, 1), tuple(q / max(0.01, *self.wall) for q in self.wall), 0.5)  # what the wall throws back
+        self.wait = rgb(w["waiting"]) if w.get("waiting") else self.wall
+        self.material = MATERIALS[w.get("material", "matte")]
+        self.pillars = w.get("pillars") and (rgb(w["pillars"]) if isinstance(w["pillars"], str) else between(self.wall, (0, 0, 0), 0.12))
+        kind = "hard" if "hard" in light else "soft" if "soft" in light else ""
+        self.key = (1, 0.95, 0.87) if "warm" in light else (0.88, 0.94, 1) if "cool" in light else (1, 1, 1)
+        s = 1 if "right" in light else -1
+        self.sun = (0.53 * s, 0.53, 0.66) if self.ground == "wall" else (0.52 * s, 0.62, 0.59)  # where it stands
+        self.soft = {"hard": 0.0045, "soft": 0.022}.get(kind, 0.009)
+        self.around = {"hard": 0.54, "soft": 0.68}.get(kind, 0.6)  # the light from everywhere
+        bright = sum(a * b for a, b in zip((0.30, 0.59, 0.11), self.wall))
+        self.dark = 0.62 - 0.35 * bright + {"hard": 0.05, "soft": -0.07}.get(kind, 0) - 0.1 * (self.ground == "mirror")  # a shadow
+
+    def paint(self, look):
+        """the big word's colour: the letters', or the line's own"""
+        if look[0] == "#" or look in PAINT:
+            return rgb(PAINT.get(look, look))
+        return between(self.face, self.wait, 0.3) if look == "dim" else self.face
+
+    def pale(self, look):
+        """does a word in this look hardly differ from the room, or from a word that waits?"""
+        return any(sum(k * (u - v) ** 2 for k, u, v in zip((2, 4, 3), self.paint(look), q)) < 0.15 for q in (self.wall, self.wait))
+
+
 BASE = {"LinkColors": 0, "EdgeSmoothing": 3, "T3HoldStill": 0, "FitToFrame": 0, "T3Smudges": 0}
-COLOURS = {"FaceColor", "SideColor", "KeyColor", "FillColor", "FloorColor", "EnvironmentTop", "EnvironmentBottom"}
+COLOURS = {"FaceColor", "SideColor", "KeyColor", "FillColor", "UnderColor", "FloorColor", "EnvironmentTop", "EnvironmentBottom"}
 ACTS = ("tower", "fall", "shatter", "freeze", "sink")
 STOREY = 6.75
 
@@ -114,9 +175,10 @@ EXAMPLE = {
 
 # ---------------------------------------------------------------------------------------------------------- the song file
 FIELDS = (
-    "fps start end kicks claps title lines font small_font size capitals hall grain blur_samples".split(),
+    "fps start end kicks claps title lines font small_font size capitals hall grain blur_samples world".split(),
     "words big each mood look act exit scale".split(),
     "text until size with".split(),
+    "background letters sides material light ground waiting pillars".split(),
 )
 
 
@@ -151,6 +213,25 @@ def checked(spec):
         for k in ("until", "size"):
             if title.get(k) is not None:
                 number(title[k], "title: " + k)
+    w = spec.get("world")
+    if w is not None:
+        if not isinstance(w, dict):
+            raise SystemExit('"world" is a field of its own: {"background": "#D09E74", "letters": "#EEE6DA"}')
+        known(w, FIELDS[3], "world: ")
+        for k in ("background", "letters", "sides", "waiting", "pillars"):
+            two = k == "background" and isinstance(w.get(k), list) and len(w[k]) == 2
+            if k in FIELDS[3][:2] and not w.get(k):
+                raise SystemExit('world: it needs "%s", a colour like "#D09E74"' % k)
+            for q in w[k] if two else [w.get(k)]:
+                if not (q is None or k == "pillars" and isinstance(q, bool) or re.fullmatch("#[0-9A-Fa-f]{6}", str(q))):
+                    raise SystemExit('world: %s must be a colour like "#D09E74", not %s' % (k, json.dumps(q)))
+        if w.get("material", "matte") not in tuple(MATERIALS):
+            raise SystemExit("world: material %r. Materials: %s" % (w["material"], ", ".join(MATERIALS)))
+        if w.get("ground", "wall") not in GROUNDS:
+            raise SystemExit("world: ground %r. Grounds: %s" % (w["ground"], ", ".join(GROUNDS)))
+        for q in re.findall(r"[^\s,]+", str(w.get("light") or "").lower()):
+            if q not in LIGHTS:
+                raise SystemExit("world: light %r. Words for the light: %s" % (q, ", ".join(LIGHTS)))
     for n, l in enumerate(spec["lines"], 1):
         where = "line %d: " % n
         if not isinstance(l, dict) or not isinstance(l.get("words"), list) or not l["words"]:
@@ -349,6 +430,7 @@ class Flight:
 
     def __init__(self, spec):
         self.spec = checked(spec)
+        self.world = World(spec["world"]) if spec.get("world") else None
         self.fps = spec.get("fps", 30)
         self.k = self.fps / 30.0
         self.size = spec.get("size", [1920, 1080])
@@ -403,6 +485,12 @@ class Flight:
             for w in self.words:
                 w.show = max(w.show, min(u, w.at - 4))
         self.cut()
+        for look in sorted({w.look for w in self.words if w.big} | {"steel"}) if self.world else ():
+            if self.world.pale(look):
+                self.notes.append(
+                    'world: %s hardly differ in colour from the background or from the words that wait. Make one of them darker or lighter'
+                    % ("the letters" if look == "steel" else "big words with the look " + look)
+                )
 
     def unknown(self):
         """letters that were not measured in the font: their width is a guess"""
@@ -1414,6 +1502,8 @@ class Comp:
                 L.append('\t\t\t\t%s = Input { Value = %s, Expression = "%s", },' % (k, num(v[2]), v[1]))
             elif tag == "id":
                 L.append('\t\t\t\t%s = Input { Value = FuID { "%s" }, },' % (k, v[1]))
+            elif tag == "raw":
+                L.append("\t\t\t\t%s = Input { %s, }," % (k, v[1]))
             elif k in COLOURS:
                 L += [
                     "\t\t\t\t%s%s = Input { Value = %s, }," % (k, c, num(q))
@@ -1459,6 +1549,287 @@ def fit(fn, a, b, breaks=(), tol=0.03):
             keep.add(k)
             work += [(i, k), (k, j)]
     return [(ts[i], v[i]) for i in sorted(keep)]
+
+
+# ............................................................................................ the look of a picture ("world")
+def backdrop(F):
+    """one colour with a soft pool of light on it, or a wall and a floor that meet where the camera's tilt puts the horizon"""
+    w, dark = F.world, (0, 0, 0)
+    if len(w.back) == 1:
+        x = 0.5 + 0.2 * w.sun[0]
+        colours = (0, between(w.wall, (1, 1, 1), 0.08)), (0.45, w.wall), (1, between(w.wall, dark, 0.12))
+        way = {"GradientType": ("id", "Radial"), "Start": (x, 0.6), "End": (x + 0.85, 0.6)}
+    else:
+        colours = (0, w.back[1]), (1, w.wall)
+        way = {"GradientType": ("id", "Linear")}
+        for n, d in (("Start", -0.15), ("End", 0.08)):
+            q = "Point(0.5,%g+%.5g*tan(CAMERA.Tilt*pi/180))" % (0.5 + d, 0.5 / math.tan(math.radians(FOV / 2)))
+            way[n] = ("raw", 'Value = { 0.5, %g }, Expression = "%s"' % (0.5 + d, q))
+    stops = ", ".join("[%g] = { %s, 1 }" % (t, ", ".join(num(q) for q in v)) for t, v in colours)
+    return {
+        "Width": F.size[0],
+        "Height": F.size[1],
+        "UseFrameFormatSettings": 1,
+        "Type": ("id", "Gradient"),
+        **way,
+        "Gradient": ("raw", "Value = Gradient { Colors = { %s } }" % stops),
+    }
+
+
+def painted(w):
+    """a row of pillars there"""
+    return {
+        **MATERIALS["matte"],
+        "FaceColor": w.pillars,
+        "SideColor": w.pillars,
+        **{"FillColor" + n: q for n, q in zip(("Red", "Green", "Blue"), w.key)},
+        "T3AmbientIntensity": 0.72,
+        "T3FillAngle": math.copysign(60, w.sun[0]),
+        "T3FillIntensity": ("expr", "0.2+HALL_LIGHTS.Level", 0.3),
+    }
+
+
+def below(w):
+    """where a word's reflection stands"""
+    d, a = w.metal["ExtrusionDepth"], math.radians(w.turn)
+    y = 2 * w.floor - w.pos[1]
+    return (
+        w.pos[0] - d * math.sin(a),
+        y if not w.fall else "%s-(%s)" % (g5(2 * w.floor), w.fall),
+        w.pos[2] - d * math.cos(a),
+    )
+
+
+def headline(F, view):
+    """the title as one of the picture's words, alone in the room, in as many lines as make it biggest. A camera of its own
+    goes slowly round it"""
+    font, u, (x, y, z) = F.big_font, F.title["until"], F.world.sun
+    parts, cap = str(F.title["text"]).split(), 2 * LETTERS[font]["H"][4]
+    n = range(1, len(parts))
+    cuts = [()] + [(i,) for i in n] + [(i, j) for i in n for j in n if i < j]
+    # (two spaces: thick letters with deep sides would close up a single one)
+    rows = [["  ".join(parts[a:b]) for a, b in zip((0,) + q, q + (None,))] for q in cuts]
+    wide = lambda q: max(shape(t, font)[1] - shape(t, font)[0] for t in q)
+    high = lambda q: cap * (1.24 * len(q) - 0.24)
+    size = lambda q: min(0.68 * F.wide(5) / wide(q), 0.5 * F.wide(5) / F.aspect / high(q)) * F.title.get("size", 1)
+    best = max(rows, key=size)
+    metal = {k: v * size(best) for k, v in (("ExtrusionDepth", 0.36), ("BevelDepth", 0.012), ("BevelWidth", 0.011))}
+    w = Word(best[0], min(20, u // 3), font, size(best), (0, 0, 0), metal=metal, show=1, end=u - 8, last=u)
+    w.id, w.text, w.r, w.r2 = "Title", "\n".join(best), (0, u), (0, u)
+    w.floor = -high(best) / 2 * w.size
+    w.away = lambda f: 5
+    w.put = lambda p, up=1: {
+        **{"Position" + k: v for k, v in zip("XYZ", p)},
+        "LineSpacing": 1.24 * cap / 0.826,
+        "T3KeyAngle": math.degrees(math.atan2(x, z)),
+        "T3KeyHeight": math.degrees(math.asin(y)) * up,
+    }
+    w.view = {
+        **view,
+        "T3CamOrbit": ("expr", "%d*(1-0.7*time/%d)" % (math.copysign(15, x), u), 0),
+        "T3CamTilt": 3,
+        "T3CamDistance": ("expr", "5.2-0.3*time/%d" % u, 5),
+    }
+    return w
+
+
+def picture(F, c, angle, layer, at, far, see, chain, px):
+    """the words, their shadows and the title there. A word waits in the room's own colour, like a relief in the wall, and
+    takes the letters' colour on its frame. What is dark in the hall is not there at all: it comes out of a haze and goes
+    back into it"""
+    world, end, K = F.world, F.frames - 1, F.k
+    wall, shiny = world.ground == "wall", world.material["T3EnvIntensity"] > 0
+    clip = lambda v: max(0, min(1, v))
+    rgbs = ("Red", "Green", "Blue")
+
+    def put(p, up=1):
+        """a word's place, and the key light's angles for it. The plug-in hangs that light 12 units from the point the camera
+        looks at, so it would fly along: like this it keeps its direction in the room, and every shadow its place"""
+        x, y, z = ("(%s-CAMERA.%s%+.4g)" % (g5(v), k, 12 * s) for v, k, s in zip(p, "XYZ", (world.sun[0], world.sun[1] * up, world.sun[2])))
+        return {
+            **at(p),
+            "T3KeyAngle": ("expr", "atan2(%s,%s)*180/pi" % (x, z), 0),
+            "T3KeyHeight": ("expr", "atan2(%s,sqrt(%s^2+%s^2))*180/pi" % (y, x, z), 0),
+        }
+
+    for w in F.words:
+        w.put, w.view = put, see
+        w.away = lambda f, w=w: depth(F.cam(f), w.pos)
+    words = sorted((w for w in F.words if w.r), key=lambda w: w.pos[2]) + ([headline(F, see)] if F.title else [])
+    for w in words:
+        w.place = (w.pos[0], w.fall or w.pos[1], w.pos[2])
+        full = LOOKS[w.look][2] if w.fill is None else w.fill
+        w.lit = [(f, max(0, (v / full - w.dim) / (1 - w.dim))) for f, v in w.lights()["Fill"]]
+        first = max(0, w.show)
+        w.here = [(first, 0), (first + max(1, min(round(14 * K), w.at - 3 - first)), 1)]
+        gone = [f for f in (None if w.rest else w.end, w.off) if f is not None]
+        if gone:
+            z = min(min(gone) + 6, w.last if w.last is not None else end)
+            f = min(*gone, z - 2)
+            w.here = [q for q in w.here if q[0] < f] + [(f, 1), (z, 0)]
+        w.near = w.away(w.at)  # how far away it is on its own frame
+        w.haze = lambda f, w=w: clip((w.near + 7 - w.away(f)) / 5.5) * line(w.here, f)
+        fam, style = w.font.rsplit(" ", 1)
+        w.base = {
+            **BASE,
+            "ExtrusionDepth": w.metal["ExtrusionDepth"],
+            **{"Bevel" + k: w.metal["Bevel" + k] * (1.6 if shiny else 1) for k in ("Depth", "Width")},
+            "Text": w.text,
+            "Font": fam,
+            "Style": style,
+            "Size": w.size,
+            "DepthSize": "%g" % w.size,
+            "RotationY": w.turn,
+            "T3KeySpread": 70,
+            "T3KeyFalloff": 20,
+            "T3Shadows": 1,
+            "T3ShadowSoftness": world.soft,
+            "T3Strips": 0,
+            **(burst(w) if w.burst else {}),
+        }
+
+    # the light on the letters: from everywhere, from the lamp's side, and a little that the floor throws back. The key light
+    # alone wouldn't do: it is a cone, and a word far away or high up stands outside it
+    lamp = 1 - world.around - 0.08 * shiny
+    light = {
+        **world.material,
+        "KeyColor": world.key,
+        "T3KeyIntensity": 0.6 * lamp / world.sun[2],
+        "FillColor": world.key,
+        "T3FillIntensity": 0.53 * lamp,
+        "T3FillAngle": math.degrees(math.atan2(world.sun[0], world.sun[2])),
+        "UnderColor": between((1, 1, 1), world.wall, 0.6),
+        "T3UnderIntensity": 0.12,
+        "T3AmbientIntensity": world.around,
+        "T3ShadowDarkness": 0.8,
+        "EnvironmentTop": between(world.wall, (1, 1, 1), 0.7),
+        "EnvironmentBottom": between(world.wall, (0, 0, 0), 0.5 + 0.35 * world.material["T3Metal"]),
+        "T3Strips": 1 if shiny else 0,
+        "T3StripCount": 6,
+        "T3StripWidth": 1.6,
+    }
+    # (a warm light tints the letters, and the colours were measured with that light on them)
+    dye = lambda q: [u / (world.around + (1 - world.around) * v) for u, v in zip(q, world.key)]
+    for w in words:
+        face, w.li = world.paint(w.look) if w.big else world.face, {}
+        for n, q in (("Face", face), ("Side", world.side or tuple(u * v for u, v in zip(face, world.tint)))):
+            for k, a, b in zip(rgbs, dye(world.wait), dye(q)):
+                # (a little too bright on its frame, as the hall's light)
+                c.spline(w.id + "_" + n + k, [(f, clip(a + (b * max(1, 0.6 + 0.4 * v) - a) * min(1, v))) for f, v in w.lit], True)
+                w.li[n + "Color" + k] = ("from", w.id + "_" + n + k, "Value")
+        for k in ("T3Metal", "T3Coat", "T3EnvIntensity"):  # a word that waits is matt
+            if world.material[k]:
+                c.spline(w.id + "_" + k[2:], [(f, world.material[k] * max(0.1, clip(v))) for f, v in w.lit], True)
+                w.li[k] = ("from", w.id + "_" + k[2:], "Value")
+        if world.material["T3Metal"]:  # metal shows only what it mirrors: a big soft light that runs over the letters
+            w.li["T3FillIntensity"], w.li["T3FillAngle"] = 0.4, w.angle
+            if w.shine:
+                c.spline(w.id + "_Shine", [(f, angle(w, f, x)) for f, x in w.shine])
+                w.li["T3FillAngle"] = ("from", w.id + "_Shine", "Value")
+
+    def merge(name, back, front, x, y, region, **more):
+        c.node(name, "Merge", {"Background": ("from", back, "Output"), "Foreground": ("from", front, "Output"), "PerformDepthMerge": 0, **more}, (x, y), region)
+        return name
+
+    def shadow(w):
+        """a word in white with its shadow, on white: (the frames, the node). Nothing when it casts none"""
+        gap = 0.38 * (w.box[3] - w.box[2])
+        # on a wall it goes as the camera leaves: flying through it, the whole picture would turn dark for a moment
+        near = lambda f: clip((w.away(f) / w.near - 0.3) / 0.32) if wall else 1
+        r = (w.r[0], min(end, w.r[1] + 2))
+        keys = fit(lambda f: world.dark * w.haze(f) * near(f) * (0.4 + 0.6 * min(1, line(w.lit, f))), *r, [f for f, _ in w.lit + w.here])
+        if not (wall or w.reflect) or max(v for _, v in keys) < 0.004:
+            return None
+        c.spline(w.id + "_Dark", keys, True)
+        plane = {"T3WallMode": 1, "T3WallDistance": gap}
+        if not wall:  # how high it hangs over the floor
+            foot = LETTERS[w.font]["H"][3] * w.size - w.floor
+            high = w.pos[1] + foot if w.id != "Title" else 0
+            plane = {"T3FloorMode": 1, "T3FloorGap": ("expr", "%s%+.5g" % (w.fall, foot), 0) if w.fall else high}
+        px[0] += 110
+        c.node(
+            w.id + "_shadow",
+            P3,
+            {
+                **w.base,
+                **MATERIALS["matte"],
+                **{"T3%sIntensity" % k: 0 for k in ("Key", "Fill", "Ambient")},
+                "FaceColor": (1, 1, 1),
+                "SideColor": (1, 1, 1),
+                "T3Emission": 1,
+                "T3ShadowDarkness": ("from", w.id + "_Dark", "Value"),
+                **plane,
+                **w.put(w.place),
+                **w.view,
+                "Source": ("from", "ROOM_WHITE", "Output"),
+            },
+            (px[0], 165),
+            r,
+        )
+        return r, w.id + "_shadow"
+
+    def letters(w, name=""):
+        """the word, or the same upside down under the floor"""
+        r, p = (w.r2, below(w)) if name else (w.r, w.place)
+        if not r:
+            return
+        much = lambda f: w.haze(f) * (0.26 if name else 1) * (line([(w.gone[0], 1), (w.gone[1], 0)], f) if name and w.gone else 1)
+        keys, blend = fit(much, *r, [f for f, _ in w.here + [(q, 0) for q in w.gone or ()]]), 1
+        if min(v for _, v in keys) < 1:
+            c.spline(w.id + name + "_Haze", keys, True)
+            blend = ("from", w.id + name + "_Haze", "Value")
+        layer(
+            w.id + name,
+            {**w.base, **light, **w.put(p, -1 if name else 1), **w.li, **({"RotationX": 180} if name else {})},
+            r,
+            focus=far(p) if w.view is see else None,
+            soft=2.2 if name else 0,
+            blend=blend,
+            view=w.view,
+        )
+
+    # line after line, the farthest first: its shadows, its reflection, its letters
+    lines = []
+    for w in words:
+        if not lines or w.pos[2] - lines[-1][-1].pos[2] > 2:
+            lines.append([])
+        lines[-1].append(w)
+    if world.ground != "none":
+        c.node("ROOM_WHITE", "Background", {"Width": F.size[0], "Height": F.size[1], "UseFrameFormatSettings": 1, **{"TopLeft" + n: 1 for n in rgbs}}, (0, 198))
+    for ws in lines:
+        # all shadows of a line on one white picture that only gets darker: where two of them meet, nothing adds up. What is
+        # behind takes that picture
+        cast = [q for q in map(shadow, ws) if q] if world.ground != "none" else []
+        last = "ROOM_WHITE"
+        for r, name in cast:
+            last = merge(name + "_over", last, name, px[0], 198, r, ApplyMode=("id", "Darken"))
+        if cast:
+            r = min(q[0][0] for q in cast), max(q[0][1] for q in cast)
+            chain.append(merge(ws[0].id + "_shadows", chain[-1], last, px[0], 99, r, ApplyMode=("id", "Multiply")))
+        for name in ("_mirror", "") if world.ground == "mirror" else ("",):
+            for w in ws:
+                letters(w, name)
+    if not F.outside[1]:  # at the end of the film the light goes out
+        c.spline("ROOM_LIGHTGain", [(0, 1), (end - round(10 * K), 1), (end, 0)], True)
+        px[0] += 110
+        c.node("ROOM_LIGHT", "BrightnessContrast", {"Input": ("from", chain[-1], "Output"), "Gain": ("from", "ROOM_LIGHTGain", "Value")}, (px[0], 99))
+        chain.append("ROOM_LIGHT")
+
+
+def burst(w):
+    """the letters fly apart"""
+    return {
+        "T3OutExplodeOn": 1,
+        "T3OutExplodeStart": w.burst[0],
+        "T3OutExplodeEnd": w.burst[1],
+        "T3OutExplodeStagger": 0,
+        "T3OutExplodeTo": 4.2,
+        "T3OutExplodeVariance": 0.5,
+        "T3OutExplodeSpinX": 150,
+        "T3OutExplodeSpinY": 120,
+        "T3OutExplodeSpinZ": 90,
+        "T3OutExplodeEase": 2,
+    }
 
 
 def write(F, path):
@@ -1549,10 +1920,10 @@ def write(F, path):
     )
     chain, px = [], [0]
 
-    def layer(name, inputs, region, focus=None, soft=0, add=False, blend=1):
+    def layer(name, inputs, region, focus=None, soft=0, add=False, blend=1, view=see):
         px[0] += 110
         x = px[0]
-        c.node(name, P3, {**inputs, **see}, (x, 0), region)
+        c.node(name, P3, {**inputs, **view}, (x, 0), region)
         src = name
         if focus or soft:
             ex = ("%g+" % soft if soft else "") + (
@@ -1591,12 +1962,12 @@ def write(F, path):
     for f, lv, look, hit in F.hall:
         q = tint.get(look, tint["steel"]) if lv + hit > 0.1 else (0.0045, 0.0046, 0.0052)
         room += [(max(1, f - 3), room[-1][1]), (max(2, f + 5), q)]
-    for i, n in enumerate(("Red", "Green", "Blue")):
+    for i, n in enumerate(("Red", "Green", "Blue") if not F.world else ()):
         c.spline("Room" + n, [(f, q[i]) for f, q in room], True)
     c.node(
         "Room",
         "Background",
-        {
+        backdrop(F) if F.world else {
             "Width": W,
             "Height": H,
             "UseFrameFormatSettings": 1,
@@ -1607,7 +1978,7 @@ def write(F, path):
     chain.append("Room")
     # the hall: two rows of round metal pillars that light up on the drums. Each row is one text of dots, lying flat
     # and pulled up
-    if sp.get("hall", True):
+    if F.world.pillars if F.world else sp.get("hall", True):
         hits = [q for q in F.hits if 0 <= q <= end]
         c.spline("HALL_LIGHTSLevel", fit(lambda t: max(F.halllight(t)), 0, end, hits + [q - 1 for q in hits]), True)
         for i, n in enumerate(("Red", "Green", "Blue")):
@@ -1637,7 +2008,7 @@ def write(F, path):
                 s = "iif(time<%d,%s,%s)" % (f, g5(h0 + extra), s)
             return s
 
-        for kind in ("Mirrored", "Pillars"):
+        for kind in ("Mirrored", "Pillars") if not F.world or F.world.ground == "mirror" else ("Pillars",):
             for side in (-1, 1):
                 layer(
                     kind + ("Left" if side < 0 else "Right"),
@@ -1673,10 +2044,11 @@ def write(F, path):
                         "FillColorRed": ("expr", "HALL_LIGHTS.Red", 1),
                         "FillColorGreen": ("expr", "HALL_LIGHTS.Green", 1),
                         "FillColorBlue": ("expr", "HALL_LIGHTS.Blue", 1),
+                        **(painted(F.world) if F.world else {}),
                     },
                     None,
                     soft=3 if kind == "Mirrored" else 1.2,
-                    add=kind == "Mirrored",
+                    add=kind == "Mirrored" and not F.world,
                     blend=0.30 if kind == "Mirrored" else 1,
                 )
     # the words
@@ -1691,6 +2063,9 @@ def write(F, path):
         u, n = dx * math.cos(a) - dz * math.sin(a), dx * math.sin(a) + dz * math.cos(a)
         return max(-75, min(75, w.turn + math.degrees(math.atan2(x * (w.box[1] - w.box[0]) / 2 - u, max(n, 0.3)))))
 
+    if F.world:
+        picture(F, c, angle, layer, at, far, see, chain, px)
+        return finish(F, c, chain, px, path)
     for w in F.words:
         k = w.lights()
         w.li = {}
@@ -1728,20 +2103,7 @@ def write(F, path):
             "T3WallMode": 0,
         }
         if w.burst:
-            w.base.update(
-                {
-                    "T3OutExplodeOn": 1,
-                    "T3OutExplodeStart": w.burst[0],
-                    "T3OutExplodeEnd": w.burst[1],
-                    "T3OutExplodeStagger": 0,
-                    "T3OutExplodeTo": 4.2,
-                    "T3OutExplodeVariance": 0.5,
-                    "T3OutExplodeSpinX": 150,
-                    "T3OutExplodeSpinY": 120,
-                    "T3OutExplodeSpinZ": 90,
-                    "T3OutExplodeEase": 2,
-                }
-            )
+            w.base.update(burst(w))
         w.place = (w.pos[0], w.fall or w.pos[1], w.pos[2])
     for w in order:
         if w.r3 and w.r3[1] >= w.r3[0]:
@@ -1770,13 +2132,7 @@ def write(F, path):
             if w.gone:  # letters that fly down through the floor would come up above it in the reflection
                 c.spline(w.id + "_Reflection", [(w.gone[0], strong), (w.gone[1], 0)], True)
                 strong = ("from", w.id + "_Reflection", "Value")
-            d, a = w.metal["ExtrusionDepth"], math.radians(w.turn)
-            y = 2 * w.floor - w.pos[1]
-            p = (
-                w.pos[0] - d * math.sin(a),
-                y if not w.fall else "%s-(%s)" % (g5(2 * w.floor), w.fall),
-                w.pos[2] - d * math.cos(a),
-            )
+            p = below(w)
             layer(
                 w.id + "_mirror",
                 {
@@ -1796,10 +2152,15 @@ def write(F, path):
     for w in order:
         if w.r:
             layer(w.id, {**w.base, **at(w.place), "T3Shadows": 0, "RotationY": w.turn, **w.li}, w.r, focus=far(w.place))
+    return finish(F, c, chain, px, path)
+
+
+def finish(F, c, chain, px, path):
     # the title, the grain. The last node is on for the whole film: outside its EnabledRegion the last node would be black
     x = px[0] + 110
     last = chain[-1]
-    t = F.title
+    sp = F.spec
+    t = F.title if not F.world else None  # (there it is one of the picture's letters)
     flat = False  # is the title a TextizoFX text? Without that plugin, and in narrow pictures, Textizo3D writes it
     if t:
         flat = (t["with"] == "TextizoFX") if t.get("with") else installed("TextizoFX") and F.aspect > 1.2
@@ -1872,7 +2233,7 @@ def write(F, path):
         c.node(
             "Grain",
             "FilmGrain",
-            {"Input": ("from", last, "Output"), "MasterStrength": 0.035, "MasterXSize": 0.7, "MasterYSize": 0.7},
+            {"Input": ("from", last, "Output"), "MasterStrength": 0.014 if F.world else 0.035, "MasterXSize": 0.7, "MasterYSize": 0.7},
             (x, 99),
         )
         last = "Grain"
